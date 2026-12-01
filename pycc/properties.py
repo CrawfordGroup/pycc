@@ -443,7 +443,22 @@ def hessian(wfn) -> PropertyComponents:
     return pc.report("%s Hessian" % _method_label(wfn))
 
 
-def apt(wfn, gauge='length', route='2n+1-field', orbital_gauge='non-canonical') -> PropertyComponents:
+def _mp2_variant(wfn, variant, what):
+    """MP2 ``variant`` as for :func:`dboc`; returns the report label."""
+    from .mpderiv import MPderiv
+    routes = (None, 'mp1', 'order-consistent')
+    if variant not in routes:
+        raise ValueError("unknown %s variant %r: choose from %s"
+                         % (what, variant, ", ".join(repr(k) for k in routes if k is not None)))
+    if variant is not None and not isinstance(wfn, MPderiv):
+        raise ValueError("variant=%r applies only to MPderiv (the MP2 formulations); %s has a "
+                         "single %s route, so leave variant unset."
+                         % (variant, type(wfn).__name__, what))
+    return {"mp1": "MP1", "order-consistent": "MP2 (order-consistent)"}.get(variant, _method_label(wfn))
+
+
+def apt(wfn, gauge='length', route='2n+1-field', orbital_gauge='non-canonical',
+        variant: str = None) -> PropertyComponents:
     """Atomic polar tensors (nuclear dipole derivatives) as a :class:`PropertyComponents`
     (``nuclear + reference + correlation``, shape ``(natom, 3, 3)`` each), indexed
     ``[A, beta, alpha]``.  The nuclear block is ``Z_A delta_{alpha,beta}``.
@@ -460,9 +475,13 @@ def apt(wfn, gauge='length', route='2n+1-field', orbital_gauge='non-canonical') 
     orbital-rotation gauge of the correlation VG APT (MP2, CISD or CCSD), ``'non-canonical'``
     (default, numerically stable) or ``'canonical'``.  The velocity APT is invariant to this choice, so it
     exists only for verification/debugging.
-    Both extra knobs are ignored for an ``HFwfn`` (no correlation)."""
+    Both extra knobs are ignored for an ``HFwfn`` (no correlation).
+    ``variant`` (velocity gauge only): ``None``, ``'mp1'`` or ``'order-consistent'``, as for :func:`dboc`."""
     _require_driver(wfn)
-    with timer("%s atomic polar tensors (%s gauge)" % (_method_label(wfn), gauge)):
+    label = _mp2_variant(wfn, variant, 'APT')
+    if gauge == 'length' and variant is not None:
+        raise ValueError("variant=%r applies to the velocity-gauge APT only (gauge='velocity')" % variant)
+    with timer("%s atomic polar tensors (%s gauge)" % (label, gauge)):
         if gauge == 'length':
             if _is_hf(wfn):
                 reference = np.asarray(wfn._dipole_derivatives_electronic())
@@ -476,15 +495,16 @@ def apt(wfn, gauge='length', route='2n+1-field', orbital_gauge='non-canonical') 
                 correlation = np.zeros_like(reference)
             else:
                 reference = np.asarray(wfn._reference_hf()._velocity_dipole_derivatives_electronic())
-                correlation = np.asarray(wfn._correlation_velocity_dipole_derivatives(gauge=orbital_gauge))
+                correlation = np.asarray(wfn._correlation_velocity_dipole_derivatives(
+                    gauge=orbital_gauge, **({} if variant is None else {'variant': variant})))
         else:
             raise ValueError(f"apt: gauge must be 'length' or 'velocity', got {gauge!r}")
     pc = PropertyComponents(_nuclear_apt(_wavefunction(wfn).ref.molecule()), reference, correlation)
     _record(wfn, 'apt' if gauge == 'length' else 'apt_velocity', pc)
-    return pc.report("%s APT (%s gauge)" % (_method_label(wfn), gauge))
+    return pc.report("%s APT (%s gauge)" % (label, gauge))
 
 
-def aat(wfn, origin=None, orbital_gauge='non-canonical') -> PropertyComponents:
+def aat(wfn, origin=None, orbital_gauge='non-canonical', variant: str = None) -> PropertyComponents:
     """Atomic axial tensors (AATs, for VCD) as a :class:`PropertyComponents`
     (``nuclear + reference + correlation``), shape ``(natom, 3, 3)`` each.  Like the other property
     facades, ``wfn`` is a derivative driver (:class:`~pycc.mpderiv.MPderiv`,
@@ -507,21 +527,24 @@ def aat(wfn, origin=None, orbital_gauge='non-canonical') -> PropertyComponents:
     ``orbital_gauge`` (**expert only**) selects the redundant magnetic orbital-rotation gauge of
     the correlation AAT (MP2, CISD or CCSD), ``'non-canonical'`` (default, numerically stable) or
     ``'canonical'``.  The AAT is invariant to this choice, so it exists only for
-    verification/debugging; it is ignored for an ``HFwfn`` (no correlation)."""
+    verification/debugging; it is ignored for an ``HFwfn`` (no correlation).
+    ``variant``: ``None``, ``'mp1'`` or ``'order-consistent'``, as for :func:`dboc`."""
     _require_driver(wfn)
+    label = _mp2_variant(wfn, variant, 'AAT')
     mol = _wavefunction(wfn).ref.molecule()
     nuclear = _nuclear_aat(mol, origin)
-    with timer("%s atomic axial tensors" % _method_label(wfn)):
+    with timer("%s atomic axial tensors" % label):
         if _is_hf(wfn):
             reference = np.asarray(wfn._aat_electronic())
             correlation = np.zeros_like(reference)
         else:
             reference = np.asarray(wfn._reference_hf()._aat_electronic())
-            correlation = np.asarray(wfn._correlation_aat(gauge=orbital_gauge))
+            correlation = np.asarray(wfn._correlation_aat(
+                gauge=orbital_gauge, **({} if variant is None else {'variant': variant})))
     o = (0.0, 0.0, 0.0) if origin is None else tuple(float(x) for x in origin)
     pc = PropertyComponents(nuclear=nuclear, reference=reference, correlation=correlation, origin=o)
     _record(wfn, 'aat', pc)
-    return pc.report("%s AAT" % _method_label(wfn))
+    return pc.report("%s AAT" % label)
 
 
 def _specific_rotation(trace_G, omega, mol):

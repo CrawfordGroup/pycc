@@ -298,7 +298,7 @@ class MPderiv(CorrelatedDerivs):
         from . import properties
         return properties.aat(self, origin=origin, orbital_gauge=orbital_gauge)
 
-    def _correlation_aat(self, gauge: str = 'non-canonical') -> np.ndarray:
+    def _correlation_aat(self, gauge: str = 'non-canonical', variant: str = None) -> np.ndarray:
         r"""MP2 **correlation** atomic axial tensors ``I^A_{alpha,beta}`` (a.u.), shape
         ``(natom, 3, 3)`` indexed ``[A, alpha, beta]`` -- the nuclear(``alpha``)/magnetic-field
         (``beta``) mixed derivative of the wave function, as an overlap of its perturbed
@@ -355,8 +355,10 @@ class MPderiv(CorrelatedDerivs):
         needed because the densities are unrelaxed).  Both spin paths (the spin-orbital form is
         :meth:`_so_atomic_axial_tensors`).  Validated all-electron and frozen-core, both spins,
         both gauges, against the independent apyib MP2-VCD implementation."""
+        if variant == 'order-consistent':
+            return self._correlation_aat_oc(gauge)
         if self.mp.orbital_basis == 'spinorbital':
-            return self._so_atomic_axial_tensors(gauge)
+            return self._so_atomic_axial_tensors(gauge, variant)
         from .cphf import Perturbation
         o, v, nmo = self.mp.o, self.mp.v, self.mp.nmo
         no = o.stop
@@ -368,7 +370,7 @@ class MPderiv(CorrelatedDerivs):
         t2 = np.asarray(self.mp.t2)
         Dijab = np.asarray(self.mp.Dijab)
         tau = 2.0 * t2 - t2.swapaxes(2, 3)
-        N = self.mp._mp2_normalization()
+        N = 1.0 if variant == 'mp1' else self.mp._mp2_normalization()
         c0, c2 = N, N * t2
         # correlation part of the unrelaxed, normalized 1-PDM (the 2 delta_ij reference block is
         # excluded: it contributes the SCF reference AAT via Ipp, kept separate -- see the method
@@ -405,7 +407,7 @@ class MPderiv(CorrelatedDerivs):
             for cart in range(3):
                 pX = Perturbation('nuclear', (A, cart))
                 dt2R = np.asarray(self._perturbed_t2_stored(pX))      # -1/2 S gauge
-                dc0R = -c0**3 * c('ijab,ijab->', tau, dt2R)
+                dc0R = 0.0 if variant == 'mp1' else -c0**3 * c('ijab,ijab->', tau, dt2R)
                 dc2R = dc0R * t2 + c0 * dt2R
                 tauR = 2.0 * dc2R - dc2R.swapaxes(2, 3)
                 UReff = np.asarray(cphf.full_U(pX, ncore)) + np.asarray(hs[cart]).T
@@ -423,7 +425,7 @@ class MPderiv(CorrelatedDerivs):
             self._atom_step('MP2 AAT', A, natom, t_stage)
         return P
 
-    def _so_atomic_axial_tensors(self, gauge: str = 'non-canonical') -> np.ndarray:
+    def _so_atomic_axial_tensors(self, gauge: str = 'non-canonical', variant: str = None) -> np.ndarray:
         r"""Spin-orbital MP2 electronic AATs (``(natom, 3, 3)``) -- the spin-orbital form of
         :meth:`aat` (see there for the theory), in the bare (already-
         antisymmetrized) spin-orbital amplitudes.  Same four-term overlap (R = nuclear, H =
@@ -454,7 +456,7 @@ class MPderiv(CorrelatedDerivs):
         natom = d.natom
         t2 = np.asarray(self.mp.t2)
         Dijab = np.asarray(self.mp.Dijab)
-        N = self.mp._so_mp2_normalization()
+        N = 1.0 if variant == 'mp1' else self.mp._so_mp2_normalization()
         c0, c2 = N, N * t2
         Doo, Dvv = self._so_mp2_opdm()
         gamma = np.zeros((nmo, nmo))                    # correlation part of the 1-PDM (no delta_ij
@@ -498,7 +500,7 @@ class MPderiv(CorrelatedDerivs):
             for cart in range(3):
                 pX = Perturbation('nuclear', (A, cart))
                 dt2R = np.asarray(self._perturbed_t2_stored(pX))
-                dc0R = -0.25 * c0**3 * c('ijab,ijab->', t2, dt2R)
+                dc0R = 0.0 if variant == 'mp1' else -0.25 * c0**3 * c('ijab,ijab->', t2, dt2R)
                 dc2R = dc0R * t2 + c0 * dt2R
                 UReff = np.asarray(cphf.full_U(pX, ncore)) + np.asarray(hs[cart]).T
                 gR = gdens(dc2R, imaginary=False)          # symmetric
@@ -511,7 +513,7 @@ class MPderiv(CorrelatedDerivs):
             self._atom_step('MP2 AAT (SO)', A, natom, t_stage)
         return P
 
-    def _correlation_velocity_dipole_derivatives(self, gauge: str = 'non-canonical') -> np.ndarray:
+    def _correlation_velocity_dipole_derivatives(self, gauge: str = 'non-canonical', variant: str = None) -> np.ndarray:
         r"""MP2 velocity-gauge (VG) atomic polar tensors ``[P^A_{beta,alpha}]^VG`` (a.u.), shape
         ``(natom, 3, 3)`` indexed ``[A, beta, alpha]`` = ``d(mu_alpha)/d(X_A,beta)`` -- the
         momentum-form APT.  This is the **correlation** contribution only; the SCF reference VG
@@ -535,8 +537,10 @@ class MPderiv(CorrelatedDerivs):
 
         Unlike the length-gauge APT (:meth:`apt`) the VG APT differs from it in a
         finite basis, converging to it toward the basis-set limit; both are origin-independent."""
+        if variant == 'order-consistent':
+            return self._correlation_velocity_dipole_derivatives_oc(gauge)
         if self.mp.orbital_basis == 'spinorbital':
-            return self._so_velocity_dipole_derivatives(gauge)
+            return self._so_velocity_dipole_derivatives(gauge, variant)
         from .cphf import Perturbation
         o, v, nmo = self.mp.o, self.mp.v, self.mp.nmo
         no = o.stop
@@ -548,7 +552,7 @@ class MPderiv(CorrelatedDerivs):
         t2 = np.asarray(self.mp.t2)
         Dijab = np.asarray(self.mp.Dijab)
         tau = 2.0 * t2 - t2.swapaxes(2, 3)
-        N = self.mp._mp2_normalization()
+        N = 1.0 if variant == 'mp1' else self.mp._mp2_normalization()
         c0, c2 = N, N * t2
         gamma = np.zeros((nmo, nmo))                    # correlation 1-PDM only (no 2 delta ref)
         gamma[o, o] = -2.0 * N**2 * c('ikab,jkab->ij', tau, t2)
@@ -579,7 +583,7 @@ class MPderiv(CorrelatedDerivs):
             for beta in range(3):
                 pX = Perturbation('nuclear', (A, beta))
                 dt2R = np.asarray(self._perturbed_t2_stored(pX))
-                dc0R = -c0**3 * c('ijab,ijab->', tau, dt2R)
+                dc0R = 0.0 if variant == 'mp1' else -c0**3 * c('ijab,ijab->', tau, dt2R)
                 dc2R = dc0R * t2 + c0 * dt2R
                 tauR = 2.0 * dc2R - dc2R.swapaxes(2, 3)
                 UReff = np.asarray(cphf.full_U(pX, ncore)) + np.asarray(hs[beta]).T
@@ -598,7 +602,7 @@ class MPderiv(CorrelatedDerivs):
         self.vgapt = P
         return P
 
-    def _so_velocity_dipole_derivatives(self, gauge: str = 'non-canonical') -> np.ndarray:
+    def _so_velocity_dipole_derivatives(self, gauge: str = 'non-canonical', variant: str = None) -> np.ndarray:
         r"""Spin-orbital MP2 velocity-gauge APTs (``(natom, 3, 3)``) -- the correlation-only
         spin-orbital form of :meth:`apt` (see there for the theory),
         sharing the spin-orbital AAT densities (:meth:`_so_atomic_axial_tensors`) with the
@@ -623,7 +627,7 @@ class MPderiv(CorrelatedDerivs):
         natom = d.natom
         t2 = np.asarray(self.mp.t2)
         Dijab = np.asarray(self.mp.Dijab)
-        N = self.mp._so_mp2_normalization()
+        N = 1.0 if variant == 'mp1' else self.mp._so_mp2_normalization()
         c0, c2 = N, N * t2
         Doo, Dvv = self._so_mp2_opdm()
         gamma = np.zeros((nmo, nmo))                    # correlation 1-PDM only (no delta ref)
@@ -663,7 +667,7 @@ class MPderiv(CorrelatedDerivs):
             for beta in range(3):
                 pX = Perturbation('nuclear', (A, beta))
                 dt2R = np.asarray(self._perturbed_t2_stored(pX))
-                dc0R = -0.25 * c0**3 * c('ijab,ijab->', t2, dt2R)
+                dc0R = 0.0 if variant == 'mp1' else -0.25 * c0**3 * c('ijab,ijab->', t2, dt2R)
                 dc2R = dc0R * t2 + c0 * dt2R
                 UReff = np.asarray(cphf.full_U(pX, ncore)) + np.asarray(hs[beta]).T
                 gR = gdens(dc2R, imaginary=False)
@@ -676,6 +680,81 @@ class MPderiv(CorrelatedDerivs):
             self._atom_step('MP2 VG-APT (SO)', A, natom, t_stage)
         self.vgapt = P
         return P
+
+    def _mp2_oc_singles_cross(self, imag_kind: str, gauge: str) -> np.ndarray:
+        """Second-order cross term 2(<d_R Psi0|d_y Psi2> + <d_R Psi2|d_y Psi0>)."""
+        from .cphf import Perturbation
+        o, v = self.mp.o, self.mp.v
+        no = o.stop
+        ncore = o.stop - self.mp.no
+        of = slice(0, no)
+        c = self.contract
+        cphf = self._full_occ_cphf()
+        d = self.mp.derivatives
+        natom = d.natom
+        t2 = np.asarray(self.mp.t2)
+        ERI = np.asarray(self.mp.H.ERI)
+        eps = np.diag(np.asarray(self.mp.H.F))
+        Dia = eps[o, None] - eps[None, v]
+        Dijab = np.asarray(self.mp.Dijab)
+        nv = Dia.shape[1]
+        t1 = self._pt2_singles_residual(ERI, t2, o, v, c) / Dia
+        t2_2 = self._pt2_doubles_residual(ERI, t2, o, v, c) / Dijab
+        tau2 = 2.0 * t2_2 - t2_2.swapaxes(2, 3)
+
+        def dt2_from(dF, dERI):
+            return ((dERI.swapaxes(0, 2).swapaxes(1, 3)[o, o, v, v]
+                     + c('ac,ijcb->ijab', dF[v, v], t2) + c('bc,ijac->ijab', dF[v, v], t2)
+                     - c('ki,kjab->ijab', dF[o, o], t2) - c('kj,ikab->ijab', dF[o, o], t2)) / Dijab)
+
+        def g1_from(U, dF, dt2, dERI, imaginary=False):
+            s = -1.0 if imaginary else 1.0
+            dt1 = (self._pt2_singles_residual(dERI, t2, o, v, c)
+                   + self._pt2_singles_residual(ERI, dt2, o, v, c)
+                   + s * (c('ic,ca->ia', t1, dF[v, v]) - c('ik,ka->ia', dF[o, o], t1))) / Dia
+            g1 = np.zeros((no, nv))
+            g1[o] = dt1 - s * t1 @ U[v, v] + c('ijab,jb->ia', tau2, U[o, v])
+            g1 -= U[o, of].T @ t1
+            return g1
+
+        ints_fn = cphf.magnetic_ints if imag_kind == 'magnetic' else cphf.momentum_ints
+        eri_fn = cphf.magnetic_eri if imag_kind == 'magnetic' else cphf.momentum_eri
+        UH, gH = [], []
+        for b in range(3):
+            U, dF = ints_fn(b, ncore, gauge)
+            dERI = eri_fn(b, ncore, gauge)
+            UH.append(np.asarray(U)[of, v])
+            gH.append(g1_from(np.asarray(U), np.asarray(dF), dt2_from(dF, dERI), dERI, imaginary=True))
+
+        X = np.zeros((natom, 3, 3))
+        t_stage = time.time()
+        for A in range(natom):
+            hs = d.overlap_half(A)
+            for cart in range(3):
+                pX = Perturbation('nuclear', (A, cart))
+                dt2R = np.asarray(self._perturbed_t2_stored(pX)).real
+                dFR = np.asarray(cphf.perturbed_fock(pX, ncore)).real
+                dERIR = np.asarray(cphf.perturbed_eri(pX, ncore)).real
+                UReff = np.asarray(cphf.full_U(pX, ncore)).real + np.asarray(hs[cart]).T
+                gR = g1_from(UReff, dFR, dt2R, dERIR)
+                for b in range(3):
+                    X[A, cart, b] = 2.0 * (np.sum(UReff[v, of].T * gH[b]) + np.sum(gR * UH[b]))
+            self._atom_step('MP2 %s OC-cross' % imag_kind, A, natom, t_stage)
+        return X
+
+    def _correlation_aat_oc(self, gauge: str = 'non-canonical') -> np.ndarray:
+        if self.mp.orbital_basis == 'spinorbital':
+            raise NotImplementedError("order-consistent MP2 AAT: spin-orbital path not implemented "
+                                      "(use the spin-adapted closed-shell path).")
+        return (self._correlation_aat(gauge, variant='mp1')
+                + self._mp2_oc_singles_cross('magnetic', gauge))
+
+    def _correlation_velocity_dipole_derivatives_oc(self, gauge: str = 'non-canonical') -> np.ndarray:
+        if self.mp.orbital_basis == 'spinorbital':
+            raise NotImplementedError("order-consistent MP2 VG-APT: spin-orbital path not "
+                                      "implemented (use the spin-adapted closed-shell path).")
+        return (self._correlation_velocity_dipole_derivatives(gauge, variant='mp1')
+                + 2.0 * self._mp2_oc_singles_cross('momentum', gauge))
 
     @timed('MP2 DBOC')
     def dboc(self):
