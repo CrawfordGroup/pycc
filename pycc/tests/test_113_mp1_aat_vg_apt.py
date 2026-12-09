@@ -80,17 +80,20 @@ VG_FC = np.array([
 ])
 
 
-def _mpwfn(orbital_basis='spatial', freeze_core='false'):
+def _mpwfn(orbital_basis='spatial', freeze_core='false', geom=H2O2, basis='STO-3G'):
     psi4.core.clean()
     psi4.core.clean_options()
-    psi4.geometry(H2O2)
-    psi4.set_options({'basis': 'STO-3G', 'scf_type': 'pk', 'freeze_core': freeze_core,
+    psi4.geometry(geom)
+    psi4.set_options({'basis': basis, 'scf_type': 'pk', 'freeze_core': freeze_core,
                       'e_convergence': 1e-12, 'd_convergence': 1e-12})
     _, wfn = psi4.energy('scf', return_wfn=True)
     mp = pycc.MPwfn(wfn, orbital_basis=orbital_basis)
     mp.compute_energy()
     return mp
 
+
+# H2O2 with a distant He, non-polarizable in 6-31G (s functions only): the H2O2 block of the tensors must not change.
+H2O2_HE = H2O2.replace('no_com', 'He 0.0 0.0 40.0\nno_com')
 
 VARIANT = 'mp1'
 
@@ -130,3 +133,54 @@ def test_mp1_gauge_invariance():
             d._gauge_override = 'canonical'
             assert np.max(np.abs(A - np.asarray(pycc.aat(d, variant=VARIANT).correlation))) < 1e-9
             assert np.max(np.abs(P - np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation))) < 1e-9
+
+
+def test_mp1_size_extensivity():
+    d = pycc.MPderiv(_mpwfn(basis='6-31G'))
+    A = np.asarray(pycc.aat(d, variant=VARIANT).correlation)
+    P = np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation)
+    d2 = pycc.MPderiv(_mpwfn(geom=H2O2_HE, basis='6-31G'))
+    A2 = np.asarray(pycc.aat(d2, variant=VARIANT).correlation)
+    P2 = np.asarray(pycc.apt(d2, gauge='velocity', variant=VARIANT).correlation)
+    assert np.max(np.abs(A2[:4] - A)) < 1e-10, np.max(np.abs(A2[:4] - A))
+    assert np.max(np.abs(P2[:4] - P)) < 1e-10, np.max(np.abs(P2[:4] - P))
+    # the unit-normalized default is not size extensive
+    assert np.max(np.abs(np.asarray(pycc.aat(d2).correlation)[:4] - np.asarray(pycc.aat(d).correlation))) > 1e-6
+
+
+def test_mp1_from_ccsd():
+    """CCSD AAT/VG-APT code with T1 = 0, T2 = first-order doubles, Lambda2 = 2(2 T2 - T2^T) and the
+    first-order perturbed doubles in place of the perturbed CC amplitudes reproduces MP1 exactly."""
+    from pycc.ccdensity import ccdensity
+    for fc in ('false', 'true'):
+        mp = _mpwfn(freeze_core=fc)
+        d = pycc.MPderiv(mp)
+        A = np.asarray(pycc.aat(d, variant=VARIANT).correlation)
+        P = np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation)
+        o, v, c = mp.o, mp.v, d.contract
+        t2, Dijab = np.asarray(mp.t2), np.asarray(mp.Dijab)
+        contra = lambda x: 2.0 * (2.0 * x - x.swapaxes(2, 3))
+        cc = pycc.ccwfn(mp.ref)
+        der = pycc.CCderiv(cc)
+        cc.t1 = np.zeros_like(np.asarray(cc.t1))
+        cc.t2 = t2.copy()
+        der.cclambda.l1 = np.zeros_like(np.asarray(der.cclambda.l1))
+        der.cclambda.l2 = contra(t2)
+        der.ccdensity = ccdensity(cc, der.cclambda)
+        z1 = np.zeros_like(np.asarray(cc.t1))
+
+        def record(pert, gauge='non-canonical', **kw):
+            if pert.kind == 'nuclear':
+                dt2 = np.asarray(d._perturbed_t2_stored(pert)).real
+                return z1, dt2, z1, contra(dt2)
+            dF, _ = der._cc_perturbed_ints(pert, gauge)
+            dERI = der._cc_perturbed_eri(pert, gauge)
+            dt2 = (dERI.swapaxes(0, 2).swapaxes(1, 3)[o, o, v, v]
+                   + c('ac,ijcb->ijab', dF[v, v], t2) + c('bc,ijac->ijab', dF[v, v], t2)
+                   - c('ki,kjab->ijab', dF[o, o], t2) - c('kj,ikab->ijab', dF[o, o], t2)) / Dijab
+            # imaginary perturbation: the perturbed Lambda has the opposite sign
+            return z1, dt2, z1, -contra(dt2)
+
+        der._cc_amplitude_record = record
+        assert np.max(np.abs(np.asarray(der._correlation_aat()) - A)) < 1e-12
+        assert np.max(np.abs(np.asarray(der._correlation_velocity_dipole_derivatives()) - P)) < 1e-12

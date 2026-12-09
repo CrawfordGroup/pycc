@@ -80,17 +80,20 @@ VG_FC = np.array([
 ])
 
 
-def _mpwfn(orbital_basis='spatial', freeze_core='false'):
+def _mpwfn(orbital_basis='spatial', freeze_core='false', geom=H2O2, basis='STO-3G'):
     psi4.core.clean()
     psi4.core.clean_options()
-    psi4.geometry(H2O2)
-    psi4.set_options({'basis': 'STO-3G', 'scf_type': 'pk', 'freeze_core': freeze_core,
+    psi4.geometry(geom)
+    psi4.set_options({'basis': basis, 'scf_type': 'pk', 'freeze_core': freeze_core,
                       'e_convergence': 1e-12, 'd_convergence': 1e-12})
     _, wfn = psi4.energy('scf', return_wfn=True)
     mp = pycc.MPwfn(wfn, orbital_basis=orbital_basis)
     mp.compute_energy()
     return mp
 
+
+# H2O2 with a distant He, non-polarizable in 6-31G (s functions only): the H2O2 block of the tensors must not change.
+H2O2_HE = H2O2.replace('no_com', 'He 0.0 0.0 40.0\nno_com')
 
 VARIANT = 'order-consistent'
 
@@ -126,6 +129,52 @@ def test_mp2oc_gauge_invariance():
         assert np.max(np.abs(A - np.asarray(pycc.aat(d, variant=VARIANT).correlation))) < 1e-9
         assert np.max(np.abs(P - np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation))) < 1e-9
 
+
+def test_mp2oc_size_extensivity():
+    d = pycc.MPderiv(_mpwfn(basis='6-31G'))
+    A = np.asarray(pycc.aat(d, variant=VARIANT).correlation)
+    P = np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation)
+    d2 = pycc.MPderiv(_mpwfn(geom=H2O2_HE, basis='6-31G'))
+    A2 = np.asarray(pycc.aat(d2, variant=VARIANT).correlation)
+    P2 = np.asarray(pycc.apt(d2, gauge='velocity', variant=VARIANT).correlation)
+    assert np.max(np.abs(A2[:4] - A)) < 1e-10, np.max(np.abs(A2[:4] - A))
+    assert np.max(np.abs(P2[:4] - P)) < 1e-10, np.max(np.abs(P2[:4] - P))
+
+
+def test_mp2oc_from_ccsd():
+    """The order-consistent tensors are the lambda^2 coefficients of the CCSD tensors under
+    H = F + lambda W: the CC and perturbed-CC solves see lambda-scaled two-electron integrals, the
+    orbital response and one-electron perturbed integrals stay at lambda = 1.  Degree-6 fit on
+    seven points; the lambda^0 and lambda^1 coefficients vanish."""
+    from pycc.cphf import Perturbation
+
+    def ccsd_tensors(lam, fc):
+        cc = pycc.ccwfn(_mpwfn(freeze_core=fc).ref)
+        ERI, L = np.array(cc.H.ERI), np.array(cc.H.L)
+        cc.H.ERI, cc.H.L = lam * ERI, lam * L
+        der = pycc.CCderiv(cc, e_conv=1e-12, r_conv=1e-12, maxiter=300)
+        cc.H.ERI, cc.H.L = ERI, L
+        perts = [Perturbation('nuclear', (A, c)) for A in range(4) for c in range(3)]
+        perts += [Perturbation(k, g) for k in ('magnetic', 'vecpot') for g in range(3)]
+        ints = {p: der._cc_perturbed_ints(p) for p in perts}
+        eri = {p: lam * der._cc_perturbed_eri(p) for p in perts}
+        cc.H.ERI, cc.H.L = lam * ERI, lam * L
+        der._cc_perturbed_ints = lambda p, gauge='non-canonical': ints[p]
+        der._cc_perturbed_eri = lambda p, gauge='non-canonical': eri[p]
+        return (np.asarray(der._correlation_aat()).ravel(),
+                np.asarray(der._correlation_velocity_dipole_derivatives()).ravel())
+
+    lams = np.array([0.0, 0.025, -0.025, 0.05, -0.05, 0.075, -0.075])
+    for fc in ('false', 'true'):
+        d = pycc.MPderiv(_mpwfn(freeze_core=fc))
+        A = np.asarray(pycc.aat(d, variant=VARIANT).correlation).ravel()
+        P = np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation).ravel()
+        cc = [ccsd_tensors(lam, fc) for lam in lams]
+        cA = np.polyfit(lams, np.array([a for a, _ in cc]), 6)[::-1]
+        cP = np.polyfit(lams, np.array([p for _, p in cc]), 6)[::-1]
+        for c, ref in ((cA, A), (cP, P)):
+            assert np.max(np.abs(c[0])) < 1e-12 and np.max(np.abs(c[1])) < 1e-9
+            assert np.max(np.abs(c[2] - ref)) < 1e-9, np.max(np.abs(c[2] - ref))
 
 def test_mp2oc_spinorbital_raises():
     d = pycc.MPderiv(_mpwfn('spinorbital'))
