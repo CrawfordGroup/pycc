@@ -109,13 +109,15 @@ def test_mp2oc_aat_frozen_core():
 
 
 def test_mp2oc_vg_apt_all_electron():
-    V = np.asarray(pycc.apt(pycc.MPderiv(_mpwfn()), gauge='velocity', variant=VARIANT).total).reshape(-1, 3)
-    assert np.max(np.abs(V - VG_AE)) < 1e-9, np.max(np.abs(V - VG_AE))
+    P = np.asarray(pycc.apt(pycc.MPderiv(_mpwfn()), gauge='velocity',
+                              variant=VARIANT).total).reshape(-1, 3)
+    assert np.max(np.abs(P - VG_AE)) < 1e-9, np.max(np.abs(P - VG_AE))
 
 
 def test_mp2oc_vg_apt_frozen_core():
-    V = np.asarray(pycc.apt(pycc.MPderiv(_mpwfn(freeze_core='true')), gauge='velocity', variant=VARIANT).total).reshape(-1, 3)
-    assert np.max(np.abs(V - VG_FC)) < 1e-9, np.max(np.abs(V - VG_FC))
+    P = np.asarray(pycc.apt(pycc.MPderiv(_mpwfn(freeze_core='true')), gauge='velocity',
+                              variant=VARIANT).total).reshape(-1, 3)
+    assert np.max(np.abs(P - VG_FC)) < 1e-9, np.max(np.abs(P - VG_FC))
 
 
 def test_mp2oc_gauge_invariance():
@@ -123,12 +125,28 @@ def test_mp2oc_gauge_invariance():
         d = pycc.MPderiv(_mpwfn(freeze_core=fc))
         A = np.asarray(pycc.aat(d, variant=VARIANT).correlation)
         P = np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation)
-        assert np.max(np.abs(A - np.asarray(pycc.aat(d, orbital_gauge='canonical', variant=VARIANT).correlation))) < 1e-9
-        assert np.max(np.abs(P - np.asarray(pycc.apt(d, gauge='velocity', orbital_gauge='canonical', variant=VARIANT).correlation))) < 1e-9
+        canonical = np.asarray(pycc.aat(d, orbital_gauge='canonical', variant=VARIANT).correlation)
+        assert np.max(np.abs(A - canonical)) < 1e-9
+        canonical = np.asarray(pycc.apt(d, gauge='velocity', orbital_gauge='canonical',
+                                         variant=VARIANT).correlation)
+        assert np.max(np.abs(P - canonical)) < 1e-9
         d._gauge_override = 'canonical'
         assert np.max(np.abs(A - np.asarray(pycc.aat(d, variant=VARIANT).correlation))) < 1e-9
         assert np.max(np.abs(P - np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation))) < 1e-9
 
+
+def test_mp2oc_vg_apt_sum_rule():
+    """Charge sum rule sum_A P^A = 0 (neutral H2O2): exact for the shared length-gauge APT, violated
+    by the velocity-gauge APT in a finite basis, with the violation carried by the reference."""
+    for fc in ('false', 'true'):
+        d = pycc.MPderiv(_mpwfn(freeze_core=fc))
+        lg = np.asarray(pycc.apt(d, gauge='length').total).reshape(-1, 3, 3).sum(0)
+        vg = pycc.apt(d, gauge='velocity', variant=VARIANT)
+        total = np.asarray(vg.total).reshape(-1, 3, 3).sum(0)
+        correlation = np.asarray(vg.correlation).reshape(-1, 3, 3).sum(0)
+        assert np.max(np.abs(lg)) < 1e-10, np.max(np.abs(lg))
+        assert np.max(np.abs(total)) > 1.0
+        assert np.max(np.abs(correlation)) < 1e-2 * np.max(np.abs(total)), np.max(np.abs(correlation))
 
 def test_mp2oc_size_extensivity():
     d = pycc.MPderiv(_mpwfn(basis='6-31G'))
@@ -152,29 +170,29 @@ def test_mp2oc_from_ccsd():
         cc = pycc.ccwfn(_mpwfn(freeze_core=fc).ref)
         ERI, L = np.array(cc.H.ERI), np.array(cc.H.L)
         cc.H.ERI, cc.H.L = lam * ERI, lam * L
-        der = pycc.CCderiv(cc, e_conv=1e-12, r_conv=1e-12, maxiter=300)
+        ccd = pycc.CCderiv(cc, e_conv=1e-12, r_conv=1e-12, maxiter=300)
         cc.H.ERI, cc.H.L = ERI, L
         perts = [Perturbation('nuclear', (A, c)) for A in range(4) for c in range(3)]
         perts += [Perturbation(k, g) for k in ('magnetic', 'vecpot') for g in range(3)]
-        ints = {p: der._cc_perturbed_ints(p) for p in perts}
-        eri = {p: lam * der._cc_perturbed_eri(p) for p in perts}
+        perturbed_ints = {p: ccd._cc_perturbed_ints(p) for p in perts}
+        perturbed_eri = {p: lam * ccd._cc_perturbed_eri(p) for p in perts}
         cc.H.ERI, cc.H.L = lam * ERI, lam * L
-        der._cc_perturbed_ints = lambda p, gauge='non-canonical': ints[p]
-        der._cc_perturbed_eri = lambda p, gauge='non-canonical': eri[p]
-        return (np.asarray(der._correlation_aat()).ravel(),
-                np.asarray(der._correlation_velocity_dipole_derivatives()).ravel())
+        ccd._cc_perturbed_ints = lambda p, gauge='non-canonical': perturbed_ints[p]
+        ccd._cc_perturbed_eri = lambda p, gauge='non-canonical': perturbed_eri[p]
+        return (np.asarray(ccd._correlation_aat()).ravel(),
+                np.asarray(ccd._correlation_velocity_dipole_derivatives()).ravel())
 
-    lams = np.array([0.0, 0.025, -0.025, 0.05, -0.05, 0.075, -0.075])
+    lam = np.array([0.0, 0.025, -0.025, 0.05, -0.05, 0.075, -0.075])
     for fc in ('false', 'true'):
         d = pycc.MPderiv(_mpwfn(freeze_core=fc))
         A = np.asarray(pycc.aat(d, variant=VARIANT).correlation).ravel()
         P = np.asarray(pycc.apt(d, gauge='velocity', variant=VARIANT).correlation).ravel()
-        cc = [ccsd_tensors(lam, fc) for lam in lams]
-        cA = np.polyfit(lams, np.array([a for a, _ in cc]), 6)[::-1]
-        cP = np.polyfit(lams, np.array([p for _, p in cc]), 6)[::-1]
-        for c, ref in ((cA, A), (cP, P)):
-            assert np.max(np.abs(c[0])) < 1e-12 and np.max(np.abs(c[1])) < 1e-9
-            assert np.max(np.abs(c[2] - ref)) < 1e-9, np.max(np.abs(c[2] - ref))
+        tensors = [ccsd_tensors(x, fc) for x in lam]
+        coef_aat = np.polyfit(lam, np.array([a for a, _ in tensors]), 6)[::-1]
+        coef_vg = np.polyfit(lam, np.array([p for _, p in tensors]), 6)[::-1]
+        for coef, ref in ((coef_aat, A), (coef_vg, P)):
+            assert np.max(np.abs(coef[0])) < 1e-12 and np.max(np.abs(coef[1])) < 1e-9
+            assert np.max(np.abs(coef[2] - ref)) < 1e-9, np.max(np.abs(coef[2] - ref))
 
 def test_mp2oc_spinorbital_raises():
     d = pycc.MPderiv(_mpwfn('spinorbital'))

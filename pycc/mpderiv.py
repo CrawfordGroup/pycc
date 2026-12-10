@@ -513,7 +513,8 @@ class MPderiv(CorrelatedDerivs):
             self._atom_step('MP2 AAT (SO)', A, natom, t_stage)
         return P
 
-    def _correlation_velocity_dipole_derivatives(self, gauge: str = 'non-canonical', variant: str = None) -> np.ndarray:
+    def _correlation_velocity_dipole_derivatives(self, gauge: str = 'non-canonical',
+                                                 variant: str = None) -> np.ndarray:
         r"""MP2 velocity-gauge (VG) atomic polar tensors ``[P^A_{beta,alpha}]^VG`` (a.u.), shape
         ``(natom, 3, 3)`` indexed ``[A, beta, alpha]`` = ``d(mu_alpha)/d(X_A,beta)`` -- the
         momentum-form APT.  This is the **correlation** contribution only; the SCF reference VG
