@@ -169,3 +169,68 @@ time is:
 
 Stopping after any numbered step leaves the table self-consistent, so the schedule can be cut
 without leaving a half-finished block.
+
+---
+
+## 6. What was built (status as of 2026-12-14)
+
+Parts (a) and (b) are implemented and passing. Three new test modules, 161 tests, 161 new
+table rows. All agreement figures below are measured, not assertion tolerances.
+
+### Part (a)
+
+| module | tests | coverage | agreement |
+|---|---|---|---|
+| `test_113_hf_mp2_validation.py` | 96 | HF and MP2, gradient / Hessian / LG-APT / polarizability, H2O and HOF x {6-31G, cc-pVDZ}, both routes, AE and FC | 2.6e-11 to 3.1e-10 vs CFOUR |
+| `test_114_cisd_validation.py` | 32 | CISD, same four properties, same molecules and bases, spatial only, AE and FC | 3.2e-13 to 2.0e-11 vs stored FD |
+
+HF carries no frozen-core variant (`hfwfn.py` forces `nfzc=0`), as section 1a anticipated.
+CISD is spatial-only because `CIderiv` has no spin-orbital branch. CFOUR cannot anchor CISD
+derivatives at all (`DERIV_LEVEL=FIRST` dies in `@GETLST-F`) and Psi4 has no analytic CISD
+gradient, so the CISD rows rest on PyCC's own finite differences, which the PI accepted as
+strong enough after Gaussian 09 was ruled out at 1.2e-8.
+
+### Part (b)
+
+`test_115_cc_balance_validation.py`, 33 tests. Oracles are correlation blocks,
+CFOUR(CC) minus CFOUR(SCF) with the SCF run all-electron, as the existing CC oracles are.
+
+| gap from section 3 | filled by | rows | agreement |
+|---|---|---|---|
+| (b1) closed-shell CCSD gradient, both routes | water, 6-31G and cc-pVDZ, AE and FC, vs CFOUR | 8 | 6.1e-11 to 9.2e-11 |
+| (b1) CCSD gradient vs a second oracle | same cases vs stored 7-point O(h^6) FD of E_corr | 4 | 4.0e-13 to 6.6e-13 |
+| (b1) RHF-CCSD(T) gradient vs CFOUR, both gauges | water, 6-31G and cc-pVDZ, AE and FC, CP and NCP | 8 | 2.0e-11 to 6.6e-11 |
+| (b1) CCSD(T) CH2/cc-pVDZ NCP gradient | the missing companion to test_083's canonical row | 1 | 4.6e-11 |
+| (b2) replace CCSD H2O+/STO-3G Hessian | triplet CH2, 6-31G and cc-pVDZ, AE and FC | 4 | 1.1e-10 to 2.5e-10 |
+| (b3) open-shell CCSD LG-APT | same molecule, bases and cases | 4 | 6.1e-11 to 2.0e-10 |
+| (b4) CCSD polarizability at 6-31G | water, both routes, AE and FC | 4 | 2.6e-11 to 5.4e-11 |
+
+Spatial NCP for the Hessian, LG-APT and polarizability needed no new tests: `test_108`
+already covered all three and only needed `record(...)` instrumentation, plus two new
+spatial-NCP polarizability tests reusing oracles already in that file.
+
+### Three corrections to section 3's accounting
+
+**The CCSD(T) gradient is gauge-independent in value but not in code path.** Section 3 listed
+the NCP gradient companions as separate validations, which they are: the gauge branches in
+`correlatedderivs._orbital_response`, and the two branches agree with each other to 1.8e-16
+while both match CFOUR. So the paired rows carry identical numbers and are not one
+calculation reported twice. The same already holds for the CH2 rows in the published table.
+
+**Some section 3 "gaps" were slow-test artifacts, not missing coverage.** The round-1 table
+was generated under the default selection, which `setup.cfg` sets to `-m "not slow"`. The
+CCSD(T) spin-orbital Hessians at H2O/6-31G frozen core and H2O/cc-pVDZ (AE and FC) exist in
+`test_089` and were simply deselected when the table was built. Regenerating with `-m ""`
+restores them, so the three rows section 3 budgeted under (b2) need no new tests.
+
+**Grep is not a reliable census of table rows.** Several modules call `record()` through a
+shared helper with the property name passed in (`_check_ch2` in `test_108`, `_check` in
+`test_088`/`test_089`/`test_090`), so searching for `record('Gradient'` misses them. The
+authoritative census is a `-m ""` run with `PYCC_VALIDATION_LOG` set.
+
+### Open question for the PI
+
+`test_090`'s `test_so_ccsd_hessian_cfour_h2op` still records the two CCSD/H2O+/STO-3G Hessian
+rows the CH2 rows were meant to replace. Dropping its `record(...)` call removes them from the
+table while keeping the test as a regression check; deleting the test would also remove a
+validated open-shell anchor. Left untouched pending a decision.
