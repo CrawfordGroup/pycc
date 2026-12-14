@@ -282,19 +282,25 @@ def _h2op_ccsd_hess(freeze_core):
     return pycc.hessian(pycc.CCderiv(cc))
 
 
-def _check(r, corr_ref, fc=None, ao='6-31G'):
+def _check(r, corr_ref, fc=None, ao='6-31G', record_row=True):
     """Shared assertions for a CCSD Hessian run vs the CFOUR oracle: the full 9x9 correlation matrix,
     the facade decomposition (total == nuclear + reference + correlation), and the FD-free physics
     checks -- symmetry and the translational (acoustic) sum rule (E_corr is invariant under uniform
-    translation, so summing over the second atom vanishes)."""
+    translation, so summing over the second atom vanishes).
+
+    ``record_row=False`` for the H2O+/STO-3G cases.  They stay as CFOUR-anchored regression tests,
+    but the supplementary table now reports the open-shell CCSD Hessian from triplet CH2 at 6-31G
+    and cc-pVDZ (test_115), so the STO-3G rows would only restate the same capability in a smaller
+    basis than the rest of the table uses."""
     corr = np.asarray(r.correlation)
     total = np.asarray(r.total)
     assert corr.shape == (9, 9)
     _dev = float(np.max(np.abs(corr - corr_ref)))
     _ctx = current_test_context()
-    record('Hessian', 'CCSD', fc or _ctx.get('frozen_core') or 'all-electron', 'cfour', _dev,
-           molecule=_ctx.get('molecule'), note=_ctx.get('route'), ao_basis=ao,
-           limited_by='oracle-print')
+    if record_row:
+        record('Hessian', 'CCSD', fc or _ctx.get('frozen_core') or 'all-electron', 'cfour', _dev,
+               molecule=_ctx.get('molecule'), note=_ctx.get('route'), ao_basis=ao,
+               limited_by='oracle-print')
 
     assert np.max(np.abs(corr - corr_ref)) < 1e-9, np.max(np.abs(corr - corr_ref))
     parts = np.asarray(r.nuclear) + np.asarray(r.reference) + np.asarray(r.correlation)
@@ -359,12 +365,16 @@ def test_so_ccsd_hessian_cfour_hof():
 
 def test_so_ccsd_hessian_cfour_h2op():
     """Open-shell UHF-CCSD Hessian for H2O+ (X2B1) / STO-3G vs the CFOUR oracle (all-electron and
-    frozen core) -- the suite's only open-shell CC Hessian anchor, exercising the SO 2n+1 assembly
-    on a genuine UHF reference (the closed-shell SO cases above run on an RHF reference).  Verifies
-    the full correlation matrix, the facade decomposition, symmetry, and the translational sum rule."""
-    _check(_h2op_ccsd_hess('false'), H2OP_CCSD_AE, 'all-electron', ao='STO-3G')
+    frozen core), exercising the SO 2n+1 assembly on a genuine UHF reference (the closed-shell SO
+    cases above run on an RHF reference).  Verifies the full correlation matrix, the facade
+    decomposition, symmetry, and the translational sum rule.
+
+    Regression only, `record_row=False`: triplet CH2 at 6-31G and cc-pVDZ (test_115) now carries
+    the open-shell CCSD Hessian in the supplementary table, in the bases the rest of the table
+    uses, so these STO-3G rows are no longer reported."""
+    _check(_h2op_ccsd_hess('false'), H2OP_CCSD_AE, 'all-electron', ao='STO-3G', record_row=False)
     psi4.core.clean()
-    _check(_h2op_ccsd_hess('true'), H2OP_CCSD_FC, 'frozen core', ao='STO-3G')
+    _check(_h2op_ccsd_hess('true'), H2OP_CCSD_FC, 'frozen core', ao='STO-3G', record_row=False)
     psi4.core.clean()
 
 

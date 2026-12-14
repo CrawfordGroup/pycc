@@ -18,10 +18,11 @@ table states a bound PyCC meets everywhere rather than its best showing.
 import json, sys, collections
 
 ORACLES = {
-    'cfour':     ('CFOUR',          r"Analytic CFOUR result: \texttt{VIB=EXACT} for the Hessians and APTs "
-                                    r"and \texttt{PROP=SECOND\_ORDER} for the polarizabilities, in both cases "
+    'cfour':     ('CFOUR',          r"Analytic CFOUR result: \texttt{DERIV\_LEVEL=FIRST} for the gradients, "
+                                    r"\texttt{VIB=EXACT} for the Hessians and APTs and "
+                                    r"\texttt{PROP=SECOND\_ORDER} for the polarizabilities, in every case "
                                     r"with \texttt{SCF\_CONV=13}, \texttt{CC\_CONV=12} and "
-                                    r"\texttt{LINEQ\_CONV=12}.  The 6-31G and STO-3G cases use CFOUR's own "
+                                    r"\texttt{LINEQ\_CONV=12}.  The 6-31G cases use CFOUR's own "
                                     r"GENBAS basis, transcribed into PyCC so the AO bases agree to all printed "
                                     r"digits; cc-pVDZ requires no transcription, PyCC's and CFOUR's agreeing to "
                                     r"$4\times10^{-13}$ in the SCF energy."),
