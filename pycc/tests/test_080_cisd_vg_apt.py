@@ -20,6 +20,7 @@ import numpy as np
 import psi4
 
 import pycc
+from .conftest import record
 from .conftest import CISD_H2O2_GEOM
 
 
@@ -108,7 +109,9 @@ def test_cisd_vg_apt_frozen_core_vs_apyib():
     for gauge in GAUGES:
         P = np.asarray(pycc.apt(pycc.CIderiv(ci), gauge='velocity',
                                 orbital_gauge=gauge).total).reshape(-1, 3)
-        d = np.max(np.abs(P - VG_APT_APYIB_H2O2['true']))
+        d = float(np.max(np.abs(P - VG_APT_APYIB_H2O2['true'])))
+        record('APT (velocity gauge)', 'CISD', 'frozen core', 'apyib', d,
+               molecule='H2O2', ao_basis='STO-3G', note='spatial')
         assert d < APYIB_TOL, (gauge, d)
 
 

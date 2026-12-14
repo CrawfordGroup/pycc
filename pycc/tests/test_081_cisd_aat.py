@@ -21,6 +21,7 @@ import numpy as np
 import psi4
 
 import pycc
+from .conftest import record
 from pycc.cphf import Perturbation
 
 
@@ -141,7 +142,9 @@ def test_cisd_aat_all_electron_vs_apyib():
     cd = pycc.CIderiv(ci)
     for gauge in GAUGES:
         P = np.asarray(pycc.aat(cd, orbital_gauge=gauge).electronic).reshape(-1, 3)
-        d = np.max(np.abs(P - AAT_APYIB_H2O2['false']))
+        d = float(np.max(np.abs(P - AAT_APYIB_H2O2['false'])))
+        record('AAT', 'CISD', 'all-electron', 'apyib', d, molecule='H2O2',
+               ao_basis='STO-3G', note='spatial')
         assert d < APYIB_TOL_H2O2, (gauge, d)
 
 
@@ -153,7 +156,9 @@ def test_cisd_aat_frozen_core_vs_apyib():
     cd = pycc.CIderiv(ci)
     for gauge in GAUGES:
         P = np.asarray(pycc.aat(cd, orbital_gauge=gauge).electronic).reshape(-1, 3)
-        d = np.max(np.abs(P - AAT_APYIB_H2O2['true']))
+        d = float(np.max(np.abs(P - AAT_APYIB_H2O2['true'])))
+        record('AAT', 'CISD', 'frozen core', 'apyib', d, molecule='H2O2',
+               ao_basis='STO-3G', note='spatial')
         assert d < APYIB_TOL_H2O2, (gauge, d)
 
         

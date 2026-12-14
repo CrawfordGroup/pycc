@@ -25,9 +25,15 @@ ORACLES = {
                                     r"GENBAS basis, transcribed into PyCC so the AO bases agree to all printed "
                                     r"digits; cc-pVDZ requires no transcription, PyCC's and CFOUR's agreeing to "
                                     r"$4\times10^{-13}$ in the SCF energy."),
-    'fd-energy': ('Finite difference', r"Central finite difference of PyCC's own correlation energy, "
-                                    r'which shares no density, orbital-response, or perturbed-amplitude '
-                                    r'machinery with the analytic code.'),
+    'fd-energy': ('FD (energy)', r"Central finite difference of PyCC's own energy."),
+    'apyib':     ('apyib',          r'An independent, determinant-based implementation of the same '
+                                    r'quantity (apyib), written separately from PyCC.  Limited to '
+                                    r'STO-3G by the cost of the determinant expansion, which is why '
+                                    r'the CISD rows anchored on it carry no larger basis.'),
+    'fd-dipole': ('FD (dipole)',   r"Seven-point $O(h^6)$ finite field of PyCC's own analytic "
+                                    r'relaxed dipole.'),
+    'fd-gradient': ('FD (gradient)', r"Seven-point $O(h^6)$ finite difference of PyCC's own "
+                                    r'analytic gradient.'),
     'identity':  ('Exact identity', r'An identity the quantity must satisfy exactly: two-electron '
                                     r'exactness of CCSD against CISD, the translational sum rule, or '
                                     r'invariance to a redundant orbital-rotation gauge.'),
