@@ -475,8 +475,26 @@ CASES = [
 ]
 
 
-@pytest.mark.parametrize('prop', list(PROPERTIES))
-@pytest.mark.parametrize('mol,ao,fc,case', CASES)
+# Cells slower than ~8 s are marked slow so a routine CI run stays short.  Measured on an
+# AMD 7763 core: HOF/cc-pVDZ Hessian 54 s, HOF/cc-pVDZ APT 10.5 s, HOF/6-31G Hessian 9 s;
+# everything else is 14 s or less.  The H2O/cc-pVDZ Hessian (14 s) is deliberately NOT
+# marked, so the default run still covers a second derivative in the larger basis.
+# Default selection keeps every property, both molecules and both frozen-core cases.
+SLOW = {
+    ('HOF', 'cc-pVDZ', 'hessian'),
+    ('HOF', 'cc-pVDZ', 'apt'),
+    ('HOF', '6-31G', 'hessian'),
+}
+
+PARAMS = [
+    pytest.param(mol, ao, fc, case, prop,
+                 marks=pytest.mark.slow if (mol, ao, prop) in SLOW else ())
+    for mol, ao, fc, case in CASES
+    for prop in PROPERTIES
+]
+
+
+@pytest.mark.parametrize('mol,ao,fc,case,prop', PARAMS)
 def test_cisd_property_vs_stored_fd(mol, ao, fc, case, prop):
     """One (molecule, basis, frozen-core, property) cell against its stored finite difference."""
     label, call, oracle, shape, tol = PROPERTIES[prop]
