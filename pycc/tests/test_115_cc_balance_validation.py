@@ -266,6 +266,17 @@ FD_GRADIENT = {
         0.013794447845508206]],
 }
 
+# CFOUR CCSD correlation polarizability for water at 6-31G, POLAR minus POLARSCF
+# from a PROP=SECOND_ORDER run.
+CFOUR_POLAR = {
+    'CCSD_6-31G_ae': [[0.07155561460000004, 0.0, -0.0], [0.0, 0.060171358399999875, 0.0], [-0.0, 0.0, 0.17359195389999993]],
+    'CCSD_6-31G_fc': [[0.07184158279999986, 0.0, -0.0], [0.0, 0.06112609839999994, 0.0], [-0.0, 0.0, 0.17420342219999974]],
+}
+
+# CFOUR open-shell UHF-CCSD(T) correlation gradient for triplet CH2 / cc-pVDZ.
+# The same array test_083 uses; repeated rather than imported across test modules.
+CFOUR_GRAD_T_CH2_PVDZ = np.array([[0.0, 0.0, -0.0059503317], [0.0, 0.0098478138, 0.0029751658], [0.0, -0.0098478138, 0.0029751658]])
+
 
 def _wfn(geom, basis, freeze_core, reference):
     """Converged reference.  6-31G uses CFOUR's exact GENBAS contraction."""
@@ -284,10 +295,10 @@ def _wfn(geom, basis, freeze_core, reference):
     return wfn
 
 
-def _water_deriv(model, basis, freeze_core):
-    """CCderiv for closed-shell water on the spatial-MO route."""
+def _water_deriv(model, basis, freeze_core, route='spatial'):
+    """CCderiv for closed-shell water on either orbital route."""
     wfn = _wfn(WATER, basis, freeze_core, 'rhf')
-    cc = pycc.ccwfn(wfn, model=model, orbital_basis='spatial',
+    cc = pycc.ccwfn(wfn, model=model, orbital_basis=route,
                     make_t3_density=(model == 'ccsd(t)'))
     with open(os.devnull, 'w') as dn, contextlib.redirect_stdout(dn):
         cc.solve_cc(1e-13, 1e-13, 300)
@@ -307,18 +318,22 @@ CASES = [('6-31G', False, 'all-electron'), ('6-31G', True, 'frozen core'),
          ('cc-pVDZ', False, 'all-electron'), ('cc-pVDZ', True, 'frozen core')]
 
 
+ROUTES = [('spatial', 'spatial'), ('spinorbital', 'spin-orbital')]
+
+
+@pytest.mark.parametrize('route,route_label', ROUTES)
 @pytest.mark.parametrize('basis,freeze_core,case', CASES)
-def test_ccsd_gradient_vs_cfour(basis, freeze_core, case):
+def test_ccsd_gradient_vs_cfour(basis, freeze_core, case, route, route_label):
     """Closed-shell CCSD correlation gradient for water vs the CFOUR GRD oracle.
 
-    The table's only CCSD gradient row was open-shell CH2; this adds the closed-shell
-    spatial-MO path in both bases and both frozen-core cases."""
+    The table's only CCSD gradient row was open-shell CH2; this adds the closed-shell path
+    on both orbital routes, in both bases and both frozen-core cases."""
     ref = np.array(CFOUR_GRADIENT['CCSD_%s_%s' % (basis, 'fc' if freeze_core else 'ae')])
-    g = np.asarray(_water_deriv('ccsd', basis, freeze_core).gradient().correlation)
+    g = np.asarray(_water_deriv('ccsd', basis, freeze_core, route).gradient().correlation)
     dev = float(np.max(np.abs(g - ref)))
     record('Gradient', 'CCSD', case, 'cfour', dev, molecule='H2O', ao_basis=basis,
-           note='spatial', limited_by='oracle-print')
-    assert dev < 1e-9, (basis, case, dev, g)
+           note=route_label, limited_by='oracle-print')
+    assert dev < 1e-9, (basis, case, route, dev, g)
     psi4.core.clean()
 
 
@@ -365,6 +380,47 @@ CH2_CASES = [('6-31G', False, 'all-electron'),
              ('6-31G', True, 'frozen core'),
              pytest.param('cc-pVDZ', False, 'all-electron', marks=pytest.mark.slow),
              pytest.param('cc-pVDZ', True, 'frozen core', marks=pytest.mark.slow)]
+
+
+@pytest.mark.parametrize('route,route_label', ROUTES)
+@pytest.mark.parametrize('freeze_core,case', [(False, 'all-electron'), (True, 'frozen core')])
+def test_ccsd_polarizability_631g_vs_cfour(freeze_core, case, route, route_label):
+    """Closed-shell CCSD static polarizability for water at 6-31G vs CFOUR.
+
+    The polarizability block had no CCSD 6-31G rows at all while CCSD(T) had four, so the
+    two methods could not be compared at the same basis.  Oracle is POLAR minus POLARSCF
+    from one PROP=SECOND_ORDER run."""
+    ref = np.array(CFOUR_POLAR['CCSD_6-31G_%s' % ('fc' if freeze_core else 'ae')])
+    d = _water_deriv('ccsd', '6-31G', freeze_core, route)
+    a = np.asarray(pycc.polarizability(d).correlation).reshape(3, 3)
+    dev = float(np.max(np.abs(a - ref)))
+    record('Static polarizability', 'CCSD', case, 'cfour', dev, molecule='H2O',
+           ao_basis='6-31G', note=route_label, limited_by='oracle-print')
+    assert dev < 1e-9, (case, route, dev)
+    psi4.core.clean()
+
+
+@pytest.mark.slow
+def test_so_ccsdt_gradient_ch2_pvdz_noncanonical():
+    """Open-shell UHF-CCSD(T) correlation gradient for CH2 / cc-pVDZ in the non-canonical gauge.
+
+    The canonical companion lives in test_083 and the 6-31G gauge pair in test_108; this is
+    the missing cc-pVDZ non-canonical entry, so both gauges are anchored to CFOUR in both
+    bases.  Oracle is the same CFOUR GRD array test_083 uses, repeated here rather than
+    imported across test modules."""
+    wfn = _wfn(CH2, 'cc-pVDZ', False, 'uhf')
+    cc = pycc.ccwfn(wfn, model='ccsd(t)', orbital_basis='spinorbital', make_t3_density=True)
+    with open(os.devnull, 'w') as dn, contextlib.redirect_stdout(dn):
+        cc.solve_cc(1e-13, 1e-13, 300)
+    d = pycc.CCderiv(cc)
+    d._gauge_override = 'non-canonical'
+    assert d.perturbed_mo_gauge == 'non-canonical'
+    g = np.asarray(d.gradient().correlation)
+    dev = float(np.max(np.abs(g - CFOUR_GRAD_T_CH2_PVDZ)))
+    record('Gradient', 'CCSD(T)', 'all-electron', 'cfour', dev, molecule='CH2',
+           ao_basis='cc-pVDZ', note='spin-orbital, NCP', limited_by='oracle-print')
+    assert dev < 1e-9, dev
+    psi4.core.clean()
 
 
 @pytest.mark.parametrize('basis,freeze_core,case', CH2_CASES)
