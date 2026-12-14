@@ -20,7 +20,6 @@ import numpy as np
 import psi4
 
 import pycc
-from .conftest import record
 from .conftest import CISD_H2O2_GEOM
 
 
@@ -103,15 +102,18 @@ def test_cisd_vg_apt_all_electron(cisd_h2o2):
 
 def test_cisd_vg_apt_frozen_core_vs_apyib():
     """Frozen-core spatial CISD VG APT (total, via the pycc.apt velocity-gauge facade)
-    reproduces the independent reference at the apyib geometry, in both orbital gauges."""
+    reproduces the independent reference at the apyib geometry, in both orbital gauges.
+
+    Not instrumented for the supplementary table: this is the suite's only velocity-gauge APT
+    anchored on an outside code, and one row cannot carry a property section of its own (the
+    other VG-APT tests, 071/073/105, check gauge relationships within PyCC rather than against
+    an external reference).  It remains a validation test, just not a reported row."""
     ci = _ciwfn('true', APYIB_H2O2, 'STO-3G')[0]
     assert ci.nfzc == 2, ci.nfzc
     for gauge in GAUGES:
         P = np.asarray(pycc.apt(pycc.CIderiv(ci), gauge='velocity',
                                 orbital_gauge=gauge).total).reshape(-1, 3)
         d = float(np.max(np.abs(P - VG_APT_APYIB_H2O2['true'])))
-        record('APT (velocity gauge)', 'CISD', 'frozen core', 'apyib', d,
-               molecule='H2O2', ao_basis='STO-3G', note='spatial')
         assert d < APYIB_TOL, (gauge, d)
 
 

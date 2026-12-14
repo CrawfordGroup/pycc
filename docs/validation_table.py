@@ -155,8 +155,13 @@ def main(path):
 
     order = ['Gradient', 'Hessian', 'APT (length gauge)', 'APT (velocity gauge)',
              'Static polarizability', 'AAT', 'DBOC']
+    # Methods run in order of increasing correlation treatment, not alphabetically: plain
+    # sorting puts CCSD and CCSD(T) ahead of HF and MP2, which reads backwards.
+    methods = ['HF', 'MP2', 'CISD', 'CCSD', 'CCSD(T)']
     def sort_key(k):
-        return (order.index(k[0]) if k[0] in order else 99, k[1], k[4], k[2], k[7], k[3], k[6])
+        return (order.index(k[0]) if k[0] in order else 99,
+                methods.index(k[1]) if k[1] in methods else 99,
+                k[4], k[2], k[7], k[3], k[6])
 
     # One longtable spanning however many pages it needs.  A REVTeX `table` float cannot break,
     # and when it overflows the page REVTeX silently DROPS the trailing \footnotetext entries
@@ -164,10 +169,12 @@ def main(path):
     LETTERS = 'abcdefghij'
     # longtable repeats the column header on a continuation page but cannot carry the current
     # Property label across, so a break inside a group leaves the continuation's first rows
-    # unlabelled.  Rather than force a break after a named property (which goes stale the moment
-    # rows are added -- it once left a page holding eight rows), end every row of a group with
-    # `\\*`, which forbids a break there, so TeX must break at a group boundary.  Self-maintaining,
-    # provided no single property group is taller than a page.
+    # unlabelled.  This used to end EVERY row of a group with `\\*` (forbidding a break there) so
+    # that TeX had to break at a group boundary.  That only works while every group fits on a page,
+    # and it stopped working when the table grew to 265 rows: a 66-row AAT group is one unbreakable
+    # box, and pdflatex loops ("Output loop---100 consecutive dead cycles").  Now only the row after
+    # a group's first carries `\\*`, which keeps the named row off a page foot and lets the rest
+    # break freely, so an unlabelled continuation is accepted as the price of a table this long.
     HEADER = (r'Property & Method & Molecule & Basis & Route & Case & Reference & Agreement \\')
 
     used_oracles, used_limits = [], []
