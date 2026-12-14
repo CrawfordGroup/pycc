@@ -28,9 +28,22 @@ ORACLES = {
                                     r"$4\times10^{-13}$ in the SCF energy."),
     'fd-energy': ('FD (energy)', r"Central finite difference of PyCC's own energy."),
     'apyib':     ('apyib',          r'An independent, determinant-based implementation of the same '
-                                    r'quantity (apyib), written separately from PyCC.  Limited to '
-                                    r'STO-3G by the cost of the determinant expansion, which is why '
-                                    r'the CISD rows anchored on it carry no larger basis.'),
+                                    r'quantity (apyib), written separately from PyCC.  The cost of the '
+                                    r'determinant expansion limits the \ce{H2O2} cases to STO-3G, which '
+                                    r'is why the CISD rows anchored on it carry no larger basis; the '
+                                    r'smaller \ce{H2O} is reached at cc-pVDZ.  The reference tabulates '
+                                    r'the symmetry-allowed elements, so the agreement is the maximum '
+                                    r'over those.'),
+    'dalton':    ('DALTON',         r'Analytic SCF atomic axial tensors from DALTON, run with '
+                                    r'\texttt{.NOLOND} (its \texttt{.VCD} default of London orbitals is '
+                                    r'a gauge-origin-independent quantity, not the common-gauge AAT), '
+                                    r'\texttt{.THRESH} $10^{-12}$ for the SCF and $10^{-10}$/$10^{-8}$ '
+                                    r'for the linear and general response.  The \texttt{*AAT} section '
+                                    r'prints the nuclear contribution separately, so these rows check '
+                                    r"PyCC's nuclear and reference blocks independently rather than "
+                                    r"only their sum.  4-31G is transcribed from DALTON's own library "
+                                    r'(Psi4 ships none for oxygen); the SCF energy then agrees to all '
+                                    r'ten printed digits.'),
     'fd-dipole': ('FD (dipole)',   r"Seven-point $O(h^6)$ finite field of PyCC's own analytic "
                                     r'relaxed dipole.'),
     'fd-gradient': ('FD (gradient)', r"Seven-point $O(h^6)$ finite difference of PyCC's own "
@@ -91,7 +104,8 @@ _MOL_TEX = {'H2O': r'\ce{H2O}', 'H2O+': r'\ce{H2O+}', 'HOF': r'\ce{HOF}',
             'NH2': r'\ce{NH2}', 'H4_2PLUS': r'\ce{H4^2+}', 'CH2': r'\ce{CH2}',
             # test_084 parameterizes its CFOUR cases with lowercase keys
             'water': r'\ce{H2O}', 'hof': r'\ce{HOF}', 'nh2': r'\ce{NH2}',
-            'h2o': r'\ce{H2O}', 'h2o2': r'\ce{H2O2}', 'ch2': r'\ce{CH2}'}
+            'h2o': r'\ce{H2O}', 'h2o2': r'\ce{H2O2}', 'ch2': r'\ce{CH2}',
+            'C2H4O': r'\ce{C2H4O}'}      # oxirane, the DALTON AAT case
 
 
 def _mol_tex(mol):
@@ -166,7 +180,10 @@ def main(path):
     # One longtable spanning however many pages it needs.  A REVTeX `table` float cannot break,
     # and when it overflows the page REVTeX silently DROPS the trailing \footnotetext entries
     # without a warning, so the notes are set as ordinary text after the table instead.
-    LETTERS = 'abcdefghij'
+    # One letter per distinct oracle and limited_by note actually used.  Keep this comfortably
+    # wider than the current count: it ran out at exactly ten when the DALTON oracle was added,
+    # and the only symptom is an IndexError from letter().
+    LETTERS = 'abcdefghijklmnopqrstuvwxyz'
     # longtable repeats the column header on a continuation page but cannot carry the current
     # Property label across, so a break inside a group leaves the continuation's first rows
     # unlabelled.  This used to end EVERY row of a group with `\\*` (forbidding a break there) so

@@ -14,6 +14,8 @@ import psi4
 import pycc
 import numpy as np
 
+from .conftest import record
+
 
 # (P)-hydrogen peroxide, manuscript geometry (a.u.); atom order H,H,O,O.
 H2O2 = """
@@ -104,6 +106,14 @@ def test_mp2_aat_ccpvdz_vs_apyib():
     reference, for BOTH the spin-adapted and the spin-orbital paths (so SO == spatial as well)."""
     P = np.asarray(pycc.aat(pycc.MPderiv(_mpwfn('spatial', 'false', WATER, 'cc-pVDZ'))).electronic).reshape(-1, 3)
     P_so = np.asarray(pycc.aat(pycc.MPderiv(_mpwfn('spinorbital', 'false', WATER, 'cc-pVDZ'))).electronic).reshape(-1, 3)
+    # The reference tabulates only the symmetry-allowed elements; the forbidden ones are zero by
+    # symmetry and so constrain nothing, which is why the reported agreement is the maximum over
+    # the allowed set rather than over the full tensor.  (PyCC puts at most 3.1e-15 in the
+    # forbidden positions, against allowed values up to 0.153.)
+    for route, arr in (('spatial', P), ('spin-orbital', P_so)):
+        dev = max(abs(arr[rc] - ref) for rc, ref in AAT_REF_CCPVDZ.items())
+        record('AAT', 'MP2', 'all-electron', 'apyib', dev, molecule='H2O',
+               ao_basis='cc-pVDZ', note=route, limited_by='oracle-print')
     for (row, col), ref in AAT_REF_CCPVDZ.items():
         assert abs(P[row, col] - ref) < 1e-6, ('spatial', row, col, P[row, col], ref)
         assert abs(P_so[row, col] - ref) < 1e-6, ('SO', row, col, P_so[row, col], ref)
