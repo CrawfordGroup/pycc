@@ -45,6 +45,7 @@ from .test_083_ccsdt_gradient import CH2_CFOUR_FRAME
 from .test_089_ccsdt_hessian import (_cfour_wfn, _pvdz_wfn, WATER,
                                      CFOUR_HESS_T_WATER, CFOUR_HESS_T_WATER_PVDZ)
 from .test_087_ccsdt_apt import CFOUR_APT_T_WATER_631G, CFOUR_APT_T_WATER_PVDZ
+from .test_084_cc_polarizability import CFOUR_ALPHA_T, CFOUR_ALPHA_T_WATER_PVDZ
 
 # CFOUR's GENBAS 6-31G for C and H, transcribed so the AO basis matches CFOUR to all printed
 # digits (verified: SCF agrees to 8.1e-13, against 1.4e-8 for psi4's built-in 6-31G).
@@ -415,7 +416,11 @@ def test_ccsdt_second_derivative_noncanonical_cfour_water_631g_spatial(prop, ref
     """Spatial route, water/6-31G.  With no near-degeneracy the canonical gauge is already
     correct, so what this establishes is that the non-canonical route reproduces it."""
     got = np.asarray(getattr(_water('6-31G', 'non-canonical'), prop)().correlation)
-    assert np.max(np.abs(got - np.asarray(ref).reshape(got.shape))) < 1e-9, got
+    dev = float(np.max(np.abs(got - np.asarray(ref).reshape(got.shape))))
+    record('Hessian' if prop == 'hessian' else 'APT (length gauge)', 'CCSD(T)',
+           'all-electron', 'cfour', dev, molecule='H2O', ao_basis='6-31G',
+           note='spatial, NCP', limited_by='oracle-print')
+    assert dev < 1e-9, got
 
 
 @pytest.mark.slow
@@ -424,7 +429,38 @@ def test_ccsdt_second_derivative_noncanonical_cfour_water_631g_spatial(prop, ref
 def test_ccsdt_second_derivative_noncanonical_cfour_water_pvdz_spatial(prop, ref):
     """Spatial route, water/cc-pVDZ.  See the 6-31G case; slow for the larger virtual space."""
     got = np.asarray(getattr(_water('cc-pVDZ', 'non-canonical'), prop)().correlation)
-    assert np.max(np.abs(got - np.asarray(ref).reshape(got.shape))) < 1e-9, got
+    dev = float(np.max(np.abs(got - np.asarray(ref).reshape(got.shape))))
+    record('Hessian' if prop == 'hessian' else 'APT (length gauge)', 'CCSD(T)',
+           'all-electron', 'cfour', dev, molecule='H2O', ao_basis='cc-pVDZ',
+           note='spatial, NCP', limited_by='oracle-print')
+    assert dev < 1e-9, got
+
+
+def test_ccsdt_polarizability_noncanonical_cfour_water_631g_spatial():
+    """Spatial route, water/6-31G static polarizability in the non-canonical gauge.
+
+    The Hessian and APT above cover the nuclear perturbation on this route; this is the
+    field perturbation, which exercises a different half of the 2n+1 machinery.  The
+    canonical gauge is healthy for this molecule, so what this establishes is that the
+    non-canonical route reproduces it against the same CFOUR oracle."""
+    a = np.asarray(_water('6-31G', 'non-canonical').polarizability().correlation)
+    ref = CFOUR_ALPHA_T[('water', 'false')]
+    dev = float(np.max(np.abs(a - ref)))
+    record('Static polarizability', 'CCSD(T)', 'all-electron', 'cfour', dev,
+           molecule='H2O', ao_basis='6-31G', note='spatial, NCP', limited_by='oracle-print')
+    assert dev < 1e-9, a
+    assert np.max(np.abs(a - a.T)) < 1e-12, a
+
+
+@pytest.mark.slow
+def test_ccsdt_polarizability_noncanonical_cfour_water_pvdz_spatial():
+    """Spatial route, water/cc-pVDZ static polarizability in the non-canonical gauge."""
+    a = np.asarray(_water('cc-pVDZ', 'non-canonical').polarizability().correlation)
+    dev = float(np.max(np.abs(a - CFOUR_ALPHA_T_WATER_PVDZ)))
+    record('Static polarizability', 'CCSD(T)', 'all-electron', 'cfour', dev,
+           molecule='H2O', ao_basis='cc-pVDZ', note='spatial, NCP', limited_by='oracle-print')
+    assert dev < 1e-9, a
+    assert np.max(np.abs(a - a.T)) < 1e-12, a
 
 
 # --------------------------------------------------------------------------------------------
