@@ -235,8 +235,15 @@ def main(path):
         sup = r'\textsuperscript{%s}' % ','.join(letter(*m) for m in marks)
         line = line.replace('@MARK@', sup)
         last_of_group = (i + 1 == len(body)) or body[i + 1][1] != prop
-        if not last_of_group:
-            line = line[:-2] + r'\\*'     # no page break within a property group
+        first_of_group = i == 0 or body[i - 1][1] != prop
+        # `\\*` forbids a page break after the row.  Use it ONLY after a group's first row,
+        # so the row carrying the property name cannot be stranded alone at the foot of a
+        # page.  Applying it across the whole group (as this did until the table grew) makes
+        # the group one unbreakable box: once a group exceeds a page -- the AAT block reached
+        # 66 rows -- longtable can never place it and pdflatex dies with
+        # "Output loop---100 consecutive dead cycles" after emitting overfull pages.
+        if first_of_group and not last_of_group:
+            line = line[:-2] + r'\\*'
         out.append(line)
         if last_of_group and i + 1 != len(body):
             out.append(r'\hline')         # separate the property groups
