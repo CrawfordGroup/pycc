@@ -2,17 +2,22 @@
 """Generate the supplementary validation table from an instrumented test run.
 
     rm -f /tmp/val.json          # the flush APPENDS; a stale file silently mixes old rows in
-    PYCC_VALIDATION_LOG=/tmp/val.json pytest pycc/tests/test_0{83,84,87,88,89,90}*.py \
-                                              pycc/tests/test_104*.py
+    PYCC_VALIDATION_LOG=/tmp/val.json pytest -m "" \
+        pycc/tests/test_0{72,78,81,83,84,87,88,89,90}*.py \
+        pycc/tests/test_1{04,08,13,14,15,16}*.py
     python docs/validation_table.py /tmp/val.json > validation_table.tex
 
-Two tables are emitted: externally anchored properties (CFOUR, finite difference) and the
-coupled-cluster AATs, which have no external implementation and are anchored on exact identities
-and a second route within PyCC.  Keeping them in one table overflows the page, and REVTeX drops
-the trailing footnotes without reporting an error.
+`-m ""` is MANDATORY: setup.cfg sets `addopts = -m "not slow"`, and a regeneration under the
+default selection silently drops every slow-marked row.  The file list is hand-maintained;
+`grep -l "record(" pycc/tests/test_*.py` is the check that catches a new one.  A full run is
+~284 tests and ~3.5 h, so keep the JSON log: the table rebuilds from it in seconds.
 
-Rows are aggregated to one line per (property, method, molecule, route, oracle); the
-reported agreement is the WORST case over the all-electron / frozen-core variants, so the
+ONE longtable is emitted, spanning as many pages as it needs, with the notes as ordinary text
+after it.  (A REVTeX `table` float cannot break across pages, and when it overflows REVTeX
+silently drops the trailing \footnotetext entries.)
+
+Rows are aggregated to one line per (property, method, molecule, route, oracle, reference,
+case, AO basis); the reported agreement is the WORST case among rows sharing a key, so the
 table states a bound PyCC meets everywhere rather than its best showing.
 """
 import json, sys, collections
@@ -99,6 +104,11 @@ _REF_FIX = {
     'spin-orbital vs spatial': 'two routes within PyCC',
 }
 
+# Methods run in order of increasing correlation treatment, not alphabetically: plain sorting
+# puts CCSD and CCSD(T) ahead of HF and MP2, which reads backwards.  Shared by the row order
+# and the caption's alt text, which otherwise disagree about the order of the same table.
+METHOD_ORDER = ['HF', 'MP2', 'CISD', 'CCSD', 'CCSD(T)']
+
 _MOL_TEX = {'H2O': r'\ce{H2O}', 'H2O+': r'\ce{H2O+}', 'HOF': r'\ce{HOF}',
             'C2H4+': r'\ce{C2H4+}', 'H2O2': r'\ce{H2O2}', 'CH4': r'\ce{CH4}',
             'NH2': r'\ce{NH2}', 'H4_2PLUS': r'\ce{H4^2+}', 'CH2': r'\ce{CH2}',
@@ -136,7 +146,9 @@ def _alt_text(agg, body):
     for _, prop, _ in body:
         if prop and prop not in props:
             props.append(prop)
-    meths = sorted({k[1] for k in agg})
+    present = {k[1] for k in agg}
+    meths = ([m for m in METHOD_ORDER if m in present]
+             + sorted(present - set(METHOD_ORDER)))
     vals = [r['achieved'] for r in agg.values()]
     n_approx = sum(1 for r in agg.values() if r.get('approximate'))
     lo, hi = math.floor(math.log10(min(vals))), math.floor(math.log10(max(vals)))
@@ -151,8 +163,9 @@ def _alt_text(agg, body):
            r'the $10^{%d}$ to $10^{%d}$ level throughout'
            % (len(agg), prop_list, meth_list, lo, hi_clean))   # keep case: APT/AAT are acronyms
     if n_approx:
-        txt += (r', apart from %d open-shell CCSD(T) second-derivative rows reaching '
-                r'$10^{%d}$, where the canonical perturbed-MO gauge is ill-conditioned'
+        txt += (r', apart from %d open-shell CCSD(T) second-derivative rows where the '
+                r'canonical perturbed-MO gauge is ill-conditioned, the largest of them reaching '
+                r'$10^{%d}$'
                 % (n_approx, hi))
     return txt + r'.}'
 
@@ -169,9 +182,7 @@ def main(path):
 
     order = ['Gradient', 'Hessian', 'APT (length gauge)', 'APT (velocity gauge)',
              'Static polarizability', 'AAT', 'DBOC']
-    # Methods run in order of increasing correlation treatment, not alphabetically: plain
-    # sorting puts CCSD and CCSD(T) ahead of HF and MP2, which reads backwards.
-    methods = ['HF', 'MP2', 'CISD', 'CCSD', 'CCSD(T)']
+    methods = METHOD_ORDER
     def sort_key(k):
         return (order.index(k[0]) if k[0] in order else 99,
                 methods.index(k[1]) if k[1] in methods else 99,
