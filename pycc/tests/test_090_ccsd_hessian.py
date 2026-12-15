@@ -290,7 +290,7 @@ def _check(r, corr_ref, fc=None, ao='6-31G', record_row=True):
 
     ``record_row=False`` for the H2O+/STO-3G cases.  They stay as CFOUR-anchored regression tests,
     but the supplementary table now reports the open-shell CCSD Hessian from triplet CH2 at 6-31G
-    and cc-pVDZ (test_115), so the STO-3G rows would only restate the same capability in a smaller
+    and cc-pVDZ (test_117), so the STO-3G rows would only restate the same capability in a smaller
     basis than the rest of the table uses."""
     corr = np.asarray(r.correlation)
     total = np.asarray(r.total)
@@ -369,7 +369,7 @@ def test_so_ccsd_hessian_cfour_h2op():
     cases above run on an RHF reference).  Verifies the full correlation matrix, the facade
     decomposition, symmetry, and the translational sum rule.
 
-    Regression only, `record_row=False`: triplet CH2 at 6-31G and cc-pVDZ (test_115) now carries
+    Regression only, `record_row=False`: triplet CH2 at 6-31G and cc-pVDZ (test_117) now carries
     the open-shell CCSD Hessian in the supplementary table, in the bases the rest of the table
     uses, so these STO-3G rows are no longer reported."""
     _check(_h2op_ccsd_hess('false'), H2OP_CCSD_AE, 'all-electron', ao='STO-3G', record_row=False)

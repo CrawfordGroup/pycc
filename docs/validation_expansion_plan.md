@@ -181,8 +181,8 @@ table rows. All agreement figures below are measured, not assertion tolerances.
 
 | module | tests | coverage | agreement |
 |---|---|---|---|
-| `test_113_hf_mp2_validation.py` | 96 | HF and MP2, gradient / Hessian / LG-APT / polarizability, H2O and HOF x {6-31G, cc-pVDZ}, both routes, AE and FC | 2.6e-11 to 3.1e-10 vs CFOUR |
-| `test_114_cisd_validation.py` | 32 | CISD, same four properties, same molecules and bases, spatial only, AE and FC | 3.2e-13 to 2.0e-11 vs stored FD |
+| `test_115_hf_mp2_validation.py` | 96 | HF and MP2, gradient / Hessian / LG-APT / polarizability, H2O and HOF x {6-31G, cc-pVDZ}, both routes, AE and FC | 2.6e-11 to 3.1e-10 vs CFOUR |
+| `test_116_cisd_validation.py` | 32 | CISD, same four properties, same molecules and bases, spatial only, AE and FC | 3.2e-13 to 2.0e-11 vs stored FD |
 
 HF carries no frozen-core variant (`hfwfn.py` forces `nfzc=0`), as section 1a anticipated.
 CISD is spatial-only because `CIderiv` has no spin-orbital branch. CFOUR cannot anchor CISD
@@ -192,7 +192,7 @@ strong enough after Gaussian 09 was ruled out at 1.2e-8.
 
 ### Part (b)
 
-`test_115_cc_balance_validation.py`, 33 tests. Oracles are correlation blocks,
+`test_117_cc_balance_validation.py`, 33 tests. Oracles are correlation blocks,
 CFOUR(CC) minus CFOUR(SCF) with the SCF run all-electron, as the existing CC oracles are.
 
 | gap from section 3 | filled by | rows | agreement |
