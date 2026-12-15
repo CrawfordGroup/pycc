@@ -2,32 +2,57 @@
 """Generate the supplementary validation table from an instrumented test run.
 
     rm -f /tmp/val.json          # the flush APPENDS; a stale file silently mixes old rows in
-    PYCC_VALIDATION_LOG=/tmp/val.json pytest pycc/tests/test_0{83,84,87,88,89,90}*.py \
-                                              pycc/tests/test_104*.py
+    PYCC_VALIDATION_LOG=/tmp/val.json pytest -m "" \
+        pycc/tests/test_0{72,78,81,83,84,87,88,89,90}*.py \
+        pycc/tests/test_1{04,08,15,16,17,18}*.py
     python docs/validation_table.py /tmp/val.json > validation_table.tex
 
-Two tables are emitted: externally anchored properties (CFOUR, finite difference) and the
-coupled-cluster AATs, which have no external implementation and are anchored on exact identities
-and a second route within PyCC.  Keeping them in one table overflows the page, and REVTeX drops
-the trailing footnotes without reporting an error.
+`-m ""` is MANDATORY: setup.cfg sets `addopts = -m "not slow"`, and a regeneration under the
+default selection silently drops every slow-marked row.  The file list is hand-maintained;
+`grep -l "record(" pycc/tests/test_*.py` is the check that catches a new one.  A full run is
+~284 tests and ~3.5 h, so keep the JSON log: the table rebuilds from it in seconds.
 
-Rows are aggregated to one line per (property, method, molecule, route, oracle); the
-reported agreement is the WORST case over the all-electron / frozen-core variants, so the
+ONE longtable is emitted, spanning as many pages as it needs, with the notes as ordinary text
+after it.  (A REVTeX `table` float cannot break across pages, and when it overflows REVTeX
+silently drops the trailing \footnotetext entries.)
+
+Rows are aggregated to one line per (property, method, molecule, route, oracle, reference,
+case, AO basis); the reported agreement is the WORST case among rows sharing a key, so the
 table states a bound PyCC meets everywhere rather than its best showing.
 """
 import json, sys, collections
 
 ORACLES = {
-    'cfour':     ('CFOUR',          r"Analytic CFOUR result: \texttt{VIB=EXACT} for the Hessians and APTs "
-                                    r"and \texttt{PROP=SECOND\_ORDER} for the polarizabilities, in both cases "
+    'cfour':     ('CFOUR',          r"Analytic CFOUR result: \texttt{DERIV\_LEVEL=FIRST} for the gradients, "
+                                    r"\texttt{VIB=EXACT} for the Hessians and APTs and "
+                                    r"\texttt{PROP=SECOND\_ORDER} for the polarizabilities, in every case "
                                     r"with \texttt{SCF\_CONV=13}, \texttt{CC\_CONV=12} and "
-                                    r"\texttt{LINEQ\_CONV=12}.  The 6-31G and STO-3G cases use CFOUR's own "
+                                    r"\texttt{LINEQ\_CONV=12}.  The 6-31G cases use CFOUR's own "
                                     r"GENBAS basis, transcribed into PyCC so the AO bases agree to all printed "
                                     r"digits; cc-pVDZ requires no transcription, PyCC's and CFOUR's agreeing to "
                                     r"$4\times10^{-13}$ in the SCF energy."),
-    'fd-energy': ('Finite difference', r"Central finite difference of PyCC's own correlation energy, "
-                                    r'which shares no density, orbital-response, or perturbed-amplitude '
-                                    r'machinery with the analytic code.'),
+    'fd-energy': ('FD (energy)', r"Central finite difference of PyCC's own energy."),
+    'apyib':     ('apyib',          r'An independent, determinant-based implementation of the same '
+                                    r'quantity (apyib), written separately from PyCC.  The cost of the '
+                                    r'determinant expansion limits the \ce{H2O2} cases to STO-3G, which '
+                                    r'is why the CISD rows anchored on it carry no larger basis; the '
+                                    r'smaller \ce{H2O} is reached at cc-pVDZ.  The reference tabulates '
+                                    r'the symmetry-allowed elements, so the agreement is the maximum '
+                                    r'over those.'),
+    'dalton':    ('DALTON',         r'Analytic SCF atomic axial tensors from DALTON, run with '
+                                    r'\texttt{.NOLOND} (its \texttt{.VCD} default of London orbitals is '
+                                    r'a gauge-origin-independent quantity, not the common-gauge AAT), '
+                                    r'\texttt{.THRESH} $10^{-12}$ for the SCF and $10^{-10}$/$10^{-8}$ '
+                                    r'for the linear and general response.  The \texttt{*AAT} section '
+                                    r'prints the nuclear contribution separately, so these rows check '
+                                    r"PyCC's nuclear and reference blocks independently rather than "
+                                    r"only their sum.  4-31G is transcribed from DALTON's own library "
+                                    r'(Psi4 ships none for oxygen); the SCF energy then agrees to all '
+                                    r'ten printed digits.'),
+    'fd-dipole': ('FD (dipole)',   r"Seven-point $O(h^6)$ finite field of PyCC's own analytic "
+                                    r'relaxed dipole.'),
+    'fd-gradient': ('FD (gradient)', r"Seven-point $O(h^6)$ finite difference of PyCC's own "
+                                    r'analytic gradient.'),
     'identity':  ('Exact identity', r'An identity the quantity must satisfy exactly: two-electron '
                                     r'exactness of CCSD against CISD, the translational sum rule, or '
                                     r'invariance to a redundant orbital-rotation gauge.'),
@@ -79,12 +104,18 @@ _REF_FIX = {
     'spin-orbital vs spatial': 'two routes within PyCC',
 }
 
+# Methods run in order of increasing correlation treatment, not alphabetically: plain sorting
+# puts CCSD and CCSD(T) ahead of HF and MP2, which reads backwards.  Shared by the row order
+# and the caption's alt text, which otherwise disagree about the order of the same table.
+METHOD_ORDER = ['HF', 'MP2', 'CISD', 'CCSD', 'CCSD(T)']
+
 _MOL_TEX = {'H2O': r'\ce{H2O}', 'H2O+': r'\ce{H2O+}', 'HOF': r'\ce{HOF}',
             'C2H4+': r'\ce{C2H4+}', 'H2O2': r'\ce{H2O2}', 'CH4': r'\ce{CH4}',
             'NH2': r'\ce{NH2}', 'H4_2PLUS': r'\ce{H4^2+}', 'CH2': r'\ce{CH2}',
             # test_084 parameterizes its CFOUR cases with lowercase keys
             'water': r'\ce{H2O}', 'hof': r'\ce{HOF}', 'nh2': r'\ce{NH2}',
-            'h2o': r'\ce{H2O}', 'h2o2': r'\ce{H2O2}', 'ch2': r'\ce{CH2}'}
+            'h2o': r'\ce{H2O}', 'h2o2': r'\ce{H2O2}', 'ch2': r'\ce{CH2}',
+            'C2H4O': r'\ce{C2H4O}'}      # oxirane, the DALTON AAT case
 
 
 def _mol_tex(mol):
@@ -115,7 +146,9 @@ def _alt_text(agg, body):
     for _, prop, _ in body:
         if prop and prop not in props:
             props.append(prop)
-    meths = sorted({k[1] for k in agg})
+    present = {k[1] for k in agg}
+    meths = ([m for m in METHOD_ORDER if m in present]
+             + sorted(present - set(METHOD_ORDER)))
     vals = [r['achieved'] for r in agg.values()]
     n_approx = sum(1 for r in agg.values() if r.get('approximate'))
     lo, hi = math.floor(math.log10(min(vals))), math.floor(math.log10(max(vals)))
@@ -130,8 +163,9 @@ def _alt_text(agg, body):
            r'the $10^{%d}$ to $10^{%d}$ level throughout'
            % (len(agg), prop_list, meth_list, lo, hi_clean))   # keep case: APT/AAT are acronyms
     if n_approx:
-        txt += (r', apart from %d open-shell CCSD(T) second-derivative rows reaching '
-                r'$10^{%d}$, where the canonical perturbed-MO gauge is ill-conditioned'
+        txt += (r', apart from %d open-shell CCSD(T) second-derivative rows where the '
+                r'canonical perturbed-MO gauge is ill-conditioned, the largest of them reaching '
+                r'$10^{%d}$'
                 % (n_approx, hi))
     return txt + r'.}'
 
@@ -148,19 +182,27 @@ def main(path):
 
     order = ['Gradient', 'Hessian', 'APT (length gauge)', 'APT (velocity gauge)',
              'Static polarizability', 'AAT', 'DBOC']
+    methods = METHOD_ORDER
     def sort_key(k):
-        return (order.index(k[0]) if k[0] in order else 99, k[1], k[4], k[2], k[7], k[3], k[6])
+        return (order.index(k[0]) if k[0] in order else 99,
+                methods.index(k[1]) if k[1] in methods else 99,
+                k[4], k[2], k[7], k[3], k[6])
 
     # One longtable spanning however many pages it needs.  A REVTeX `table` float cannot break,
     # and when it overflows the page REVTeX silently DROPS the trailing \footnotetext entries
     # without a warning, so the notes are set as ordinary text after the table instead.
-    LETTERS = 'abcdefghij'
+    # One letter per distinct oracle and limited_by note actually used.  Keep this comfortably
+    # wider than the current count: it ran out at exactly ten when the DALTON oracle was added,
+    # and the only symptom is an IndexError from letter().
+    LETTERS = 'abcdefghijklmnopqrstuvwxyz'
     # longtable repeats the column header on a continuation page but cannot carry the current
     # Property label across, so a break inside a group leaves the continuation's first rows
-    # unlabelled.  Rather than force a break after a named property (which goes stale the moment
-    # rows are added -- it once left a page holding eight rows), end every row of a group with
-    # `\\*`, which forbids a break there, so TeX must break at a group boundary.  Self-maintaining,
-    # provided no single property group is taller than a page.
+    # unlabelled.  This used to end EVERY row of a group with `\\*` (forbidding a break there) so
+    # that TeX had to break at a group boundary.  That only works while every group fits on a page,
+    # and it stopped working when the table grew to 265 rows: a 66-row AAT group is one unbreakable
+    # box, and pdflatex loops ("Output loop---100 consecutive dead cycles").  Now only the row after
+    # a group's first carries `\\*`, which keeps the named row off a page foot and lets the rest
+    # break freely, so an unlabelled continuation is accepted as the price of a table this long.
     HEADER = (r'Property & Method & Molecule & Basis & Route & Case & Reference & Agreement \\')
 
     used_oracles, used_limits = [], []
@@ -228,8 +270,15 @@ def main(path):
         sup = r'\textsuperscript{%s}' % ','.join(letter(*m) for m in marks)
         line = line.replace('@MARK@', sup)
         last_of_group = (i + 1 == len(body)) or body[i + 1][1] != prop
-        if not last_of_group:
-            line = line[:-2] + r'\\*'     # no page break within a property group
+        first_of_group = i == 0 or body[i - 1][1] != prop
+        # `\\*` forbids a page break after the row.  Use it ONLY after a group's first row,
+        # so the row carrying the property name cannot be stranded alone at the foot of a
+        # page.  Applying it across the whole group (as this did until the table grew) makes
+        # the group one unbreakable box: once a group exceeds a page -- the AAT block reached
+        # 66 rows -- longtable can never place it and pdflatex dies with
+        # "Output loop---100 consecutive dead cycles" after emitting overfull pages.
+        if first_of_group and not last_of_group:
+            line = line[:-2] + r'\\*'
         out.append(line)
         if last_of_group and i + 1 != len(body):
             out.append(r'\hline')         # separate the property groups
