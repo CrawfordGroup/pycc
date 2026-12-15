@@ -2,7 +2,7 @@
 
 Added for the second-round referee request about HF, MP2 and CISD validation.  CISD was already
 covered by tests 079-082, 091, 099 and 101, but on its own molecules and bases; this module
-re-validates it on the molecules, bases and frozen-core cases the HF/MP2 (test_113) and CC rows
+re-validates it on the molecules, bases and frozen-core cases the HF/MP2 (test_115) and CC rows
 use, so the supplementary table can report every method on the same footing.
 
 No external code anchors these.  CFOUR computes CISD energies but not CISD derivatives
@@ -71,7 +71,7 @@ no_com
 no_reorient
 """
 
-# CFOUR's principal-axis frame, as in test_113, so every method shares one geometry per molecule.
+# CFOUR's principal-axis frame, as in test_115, so every method shares one geometry per molecule.
 HOF = """
 O -1.427661020236874 -0.118079876693016  0.000000000000000
 F  1.294347843768933  0.010279907795020  0.000000000000000
@@ -84,7 +84,7 @@ no_reorient
 
 GEOMS = {'H2O': WATER, 'HOF': HOF}
 
-# CFOUR's exact GENBAS 6-31G, matching test_113 so the AO basis is shared across methods.
+# CFOUR's exact GENBAS 6-31G, matching test_115 so the AO basis is shared across methods.
 CFOUR_631G = """cartesian
 ****
 H     0

@@ -4,7 +4,7 @@
     rm -f /tmp/val.json          # the flush APPENDS; a stale file silently mixes old rows in
     PYCC_VALIDATION_LOG=/tmp/val.json pytest -m "" \
         pycc/tests/test_0{72,78,81,83,84,87,88,89,90}*.py \
-        pycc/tests/test_1{04,08,13,14,15,16}*.py
+        pycc/tests/test_1{04,08,15,16,17,18}*.py
     python docs/validation_table.py /tmp/val.json > validation_table.tex
 
 `-m ""` is MANDATORY: setup.cfg sets `addopts = -m "not slow"`, and a regeneration under the
