@@ -86,7 +86,7 @@ class CCderiv(CorrelatedDerivs):
     ``FCMFINAL`` minus their SCF values; see test_084 / test_087 / test_089).  The two overlap
     properties have no external reference, so they are anchored on exact identities instead -- the
     two-electron limit against validated CISD, the translational sum rules, and gauge invariance
-    (test_104 / test_105; ``docs/cc_aat_validation_plan.md``).
+    (test_104 / test_105; ``docs/archive/cc_aat_validation_plan.md``).
     """
 
     #: DIIS subspace for the perturbed T / Lambda solves (see ``_unconverged``).
@@ -1096,7 +1096,7 @@ class CCderiv(CorrelatedDerivs):
     # block; the reference (SCF) block is zero.  This is the CC RESPONSE (orbital-
     # unrelaxed) property, distinct from the relaxed static `polarizability` above
     # even at omega = 0 -- validate against ccresponse, not the derivative path.  See
-    # docs/ccresponse_reformulation_plan.md.  Static and dynamic (any omega) CCSD are
+    # docs/archive/ccresponse_reformulation_plan.md.  Static and dynamic (any omega) CCSD are
     # implemented; the frequency enters the shared perturbed-amplitude/multiplier solvers
     # as the -/+ omega residual shift (-omega on the right dt, +omega on the left dl) with
     # (D + omega) denominators (their `omega` argument, default 0 = the derivative path).

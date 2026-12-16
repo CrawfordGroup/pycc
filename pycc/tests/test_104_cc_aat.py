@@ -5,7 +5,7 @@ orbital-orbital blocks built from the perturbed T and Lambda amplitudes and the 
 overlaps.  CCSD only, both orbital bases.
 
 There is no external CC AAT reference, so the anchors here are exact identities rather than
-tabulated numbers (docs/cc_aat_validation_plan.md):
+tabulated numbers (docs/archive/cc_aat_validation_plan.md):
 
 * **two electrons**: CCSD is exact, so the CCSD AAT must equal the validated CISD AAT element by
   element.  This is the anchor that fixes the overall sign and prefactor;

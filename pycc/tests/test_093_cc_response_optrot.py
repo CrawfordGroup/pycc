@@ -12,7 +12,7 @@ the [v,o] block (A_ai), not the [o,v] block (the ground-state f_ia convention, v
 for a symmetric perturbation); see CCderiv._perturbed_amplitudes.
 
 CCSD, omega != 0; spatial (closed-shell RHF) and spin-orbital.  Chiral H2O2 gives a
-physically nonzero (nonvanishing-trace) rotation.  See docs/ccresponse_reformulation_plan.md."""
+physically nonzero (nonvanishing-trace) rotation.  See docs/archive/ccresponse_reformulation_plan.md."""
 
 import psi4
 import pycc

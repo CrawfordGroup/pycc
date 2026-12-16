@@ -1524,7 +1524,7 @@ should be measured rather than assumed -- see the instrumentation item in s.14.8
 
 **Status: IMPLEMENTED** (CCSD, spatial path), 2026-10-22.  Source: Eq. (39) of the CC-VCD draft,
 `~/iCloud/manuscripts/cc_vcd/theory.tex` (`\label{eq:result}`), which is Eq. (35) of
-`cc_aat_derivation.tex`.  Validation plan and results: `docs/cc_aat_validation_plan.md`.
+`cc_aat_derivation.tex`.  Validation plan and results: `docs/archive/cc_aat_validation_plan.md`.
 Tests: `test_104`.
 
 ### 15.0 One correction to the design below, and the validation outcome
@@ -1717,7 +1717,7 @@ What the hoist has to respect:
 - **The imaginary-perturbation density is the ANTISYMMETRIZED one-sided object**, `T - T^T`, where
   a real perturbation gives the symmetrized `T + T^T` that `_perturbed_cisd_corr_opdm` builds.
   This is exactly the conversion the half-derivative leaves need, and it is already derived and
-  verified (`cc_aat_validation_plan.md`, test 3: at two electrons `T - T^T` reproduces CC's `D^H`
+  verified (`docs/archive/cc_aat_validation_plan.md`, test 3: at two electrons `T - T^T` reproduces CC's `D^H`
   to 1.3e-13).  `_build_Dtilde` is CISD's `T`.
 - **MP2's AAT is a different formulation** (the gauge-invariant folded density of #170), so moving
   it is a *reformulation* that must reproduce its validated apyib numbers, not a move.
@@ -1943,7 +1943,7 @@ The net factor the first item fixed is **-2**, and it is the note's own prefacto
 2. **SCF / Hermitian limit.**  With `T = Lambda = 0` only the orbital-orbital block survives and
    must reproduce the HF VG-APT (`HFwfn.velocity_dipole_derivatives`, `test_071`).
 3. **The momentum-form sum rule, Eq. (13)**, which has the same shape as the AAT's and so reuses
-   the machinery validated in `cc_aat_validation_plan.md`::
+   the machinery validated in `docs/archive/cc_aat_validation_plan.md`::
 
        sum_lambda E^(VG) = -(i e hbar/m) { sum_pq D^A_pq (grad_alpha)_pq
                                            + sum_pq D_pq [grad_alpha, kappa^A]_pq }
@@ -2060,7 +2060,7 @@ Derived (but worth re-checking against the integral definitions):
   `C^y = i C U` giving a symmetric `U` (s.15.0) -- *found* by a gauge-invariance sweep, then
   derived;
 - the imaginary-perturbation density as the **antisymmetrized** one-sided object `T - T^T`
-  (`cc_aat_validation_plan.md`, test 3).
+  (`docs/archive/cc_aat_validation_plan.md`, test 3).
 
 ### 18.2 The chain to work through
 

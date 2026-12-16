@@ -14,7 +14,7 @@ orbital.  The frequency enters the shared perturbed-amplitude/multiplier solvers
 -/+ omega residual shift (-omega on the right dt, +omega on the left dl) with (D + omega)
 denominators.  This is the RESPONSE (orbital-unrelaxed) polarizability, distinct from the
 relaxed derivative CCderiv.polarizability (test_084) even at omega = 0 -- the two differ by
-the HF orbital relaxation.  See docs/ccresponse_reformulation_plan.md."""
+the HF orbital relaxation.  See docs/archive/ccresponse_reformulation_plan.md."""
 
 import psi4
 import pycc

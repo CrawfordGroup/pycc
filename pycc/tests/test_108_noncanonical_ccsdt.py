@@ -7,7 +7,7 @@ near-degeneracy corrupts open-shell second derivatives
 (`docs/openshell_ccsdt_second_derivative_defect.md`).
 
 The non-canonical gauge has no such divide, but needs three ingredients the canonical route does
-not (`docs/noncanonical_ccsdt_design_plan.md`):
+not (PR #268):
 
   A  off-diagonal (T) `Doo`/`Dvv`              `t3_density_offdiag`, `so_t3_density_offdiag`
   B  off-diagonal *perturbed* (T) `Doo`/`Dvv`  `dt3_density_offdiag`, `so_dt3_density_offdiag`

@@ -1845,8 +1845,8 @@ def so_dt3_density_pass1(o, v, no, nv, t1, t2, dt1, dt2, F, df, ERI, deri, contr
     r"""Occupied-anchored pass for the non-canonical perturbed (T) intermediates, spin-orbital.
 
     Produces everything :func:`so_dt3_density` does, with ``Dvv`` **full** rather than diagonal,
-    without materialising the six-index amplitudes (`docs/batching_triples.md`,
-    `docs/anchored_batching_implementation_plan.md`).  ``Doo`` is returned diagonal-only here; the
+    without materialising the six-index amplitudes (PR #269).  ``Doo`` is returned
+    diagonal-only here; the
     virtual-anchored pass supplies the full block, and the diagonals of the two must agree.
 
     The perturbed amplitude is ``dt3 = (dN + V - O)/D`` with
