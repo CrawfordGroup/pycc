@@ -78,3 +78,10 @@ job 1278292 is the reference) would confirm the proportions hold with basis size
 cc-pVDZ at 118 functions and cc-pVTZ at 224 gave 72.99 and 1812.97 GiB, a ratio of 24.8 against
 the nmo^4 expectation of 13.0, so the scaling is not clean and is itself worth a remark if the
 larger run happens.
+
+> **Correction (2026-12-16, after the run).** The anomaly above is not real: it comes from the
+> wrong basis count.  The job reports `nmo = 99`, not 118, so the expectation is
+> `(224/99)^4 = 26.2` against the observed 24.8, a 5% agreement rather than the 48% discrepancy
+> implied by 13.0.  The scaling is clean and needs no remark, and the optional cc-pVTZ rerun was
+> answered analytically from job 1278292's existing high-water rather than by a new 21-hour run.
+> Full report: `RESULTS.md` in the manuscript repo (committed as `51a664a`).
