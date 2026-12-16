@@ -1959,7 +1959,7 @@ The net factor the first item fixed is **-2**, and it is the note's own prefacto
 
 **Diagnostics, not pass/fail** (the note's s.6 item 4): `sum_lambda [P]^VG` against `Q delta` and
 `E^(VG)` against the length gauge.  Both measure basis incompleteness and shrink with the basis.
-**This bears directly on `hf_reference_deriv_duplication.md`**, where the 3-chloro-1-butyne VG-APT
+**This bears directly on the reference-HF duplication issue**, where the 3-chloro-1-butyne VG-APT
 missed charge neutrality by 13.3 while the LG-APT held to 1e-12, which is what motivated the
 cc-pCVTZ reference swap behind #260/#261.  Per the note, exact satisfaction is expected only for
 exact states, while the length gauge satisfies it in any basis that moves with the nuclei -- so
