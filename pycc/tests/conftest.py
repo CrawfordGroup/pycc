@@ -207,12 +207,22 @@ def cisd_h2o2(psi4_environment):
 # Rows accumulate in memory and are flushed once at session end, so a partial or
 # interrupted run still leaves whatever it reached.
 #
-#   PYCC_VALIDATION_LOG=/tmp/validation.json pytest pycc/tests/test_090*.py
+#   PYCC_VALIDATION_LOG=<durable path>/val.json pytest -m "" pycc/tests/test_090*.py
 #
-# ``oracle`` is a short key into the table's footnoted oracle list (see
-# docs/validation_table.py); ``limited_by`` marks a row whose agreement is set by
-# the reference rather than by PyCC -- CFOUR's printed precision, or a finite
-# difference's truncation error.
+# Write the log somewhere durable, NOT /tmp: the log behind the published table was
+# lost when /tmp was cleared, and regenerating it costs a full instrumented run.
+# Pass ``-m ""`` for a complete log; the default ``-m "not slow"`` silently drops
+# every slow-marked row.
+#
+# ``oracle`` is a short key into a footnoted oracle list.  ``limited_by`` marks a row
+# whose agreement is set by the *reference* rather than by PyCC: an oracle's printed
+# precision, a finite difference's truncation error, or gauge conditioning.  The
+# distinction is load-bearing -- it is what separates "PyCC agrees to 5e-11" from
+# "the reference is only printed to 5e-11" -- so keep it accurate when adding rows.
+#
+# What consumes this log now lives outside PyCC: the LaTeX table generator is
+# ``tools/validation_table.py`` in the private pycc-manuscript repository, which also
+# holds the regeneration recipe and the archived logs.  Nothing here imports it.
 
 import atexit as _atexit
 import json as _json
