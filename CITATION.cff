@@ -1,0 +1,55 @@
+cff-version: 1.2.0
+title: PyCC
+message: If you use this software, please cite it using the metadata from this file.
+type: software
+authors:
+  - given-names: T. Daniel
+    family-names: Crawford
+    affiliation: Virginia Tech
+    orcid: 'https://orcid.org/0000-0002-7961-7016'
+  - given-names: Benjamin G.
+    family-names: Peyton
+    affiliation: Virginia Tech
+  - given-names: Zhe
+    family-names: Wang
+    affiliation: Virginia Tech
+  - given-names: Aparna
+    family-names: Krishnan
+    affiliation: Virginia Tech
+  - given-names: Brendan M.
+    family-names: Shumberger
+    affiliation: Virginia Tech
+  - given-names: Jose
+    family-names: Madriaga
+    affiliation: Virginia Tech
+  - given-names: Joshua
+    family-names: Atta-Kumi
+    affiliation: Virginia Tech
+  - given-names: Aaron
+    name-particle: De
+    family-names: Clercq
+    affiliation: Virginia Tech
+  - given-names: Ritvik
+    family-names: Prabhu
+    affiliation: Virginia Tech
+repository-code: https://github.com/CrawfordGroup/pycc
+license: BSD-3-Clause
+abstract: >-
+  A Python-based electronic-structure package centred on coupled cluster, built on a shared
+  Wavefunction base that also hosts Hartree-Fock, MP2 and CI.  Energies include RHF-, UHF- and
+  ROHF-based CCD, CC2, CCSD, CCSD(T) and CC3, via either a spin-adapted (closed-shell) or a
+  spin-orbital formalism, together with EOM-CCSD excitation energies, real-time coupled cluster and
+  local correlation methods.  Analytic derivative properties are available across the methods:
+  gradients, molecular Hessians, length-gauge atomic polar tensors and static polarizabilities for
+  HF, MP2, CISD, CCSD and CCSD(T); atomic axial tensors and velocity-gauge atomic polar tensors,
+  which together give vibrational circular dichroism, for MP2, CISD and CCSD; diagonal
+  Born-Oppenheimer corrections for HF, MP2 (three formulations), CISD and CCSD; and
+  frequency-dependent polarizabilities and optical rotation for CCSD.
+keywords:
+  - computational chemistry
+  - electronic structure
+  - coupled cluster
+  - analytic derivatives
+  - vibrational circular dichroism
+version: 1.0.0
+date-released: '2026-12-31'

@@ -1,7 +1,38 @@
 # Open-shell CCSD(T) second derivatives: an ill-conditioned canonical perturbed-MO gauge
 
-**Status (2026-11-19): open defect, diagnosed but not fixed.** Written as the starting point for the
-work enabling non-canonical perturbed MOs for CCSD(T).
+**Status (2026-11-23): RESOLVED.** Written as the starting point for the work enabling
+non-canonical perturbed MOs for CCSD(T); kept for the diagnosis, which is still the clearest
+account of why the canonical gauge fails here.
+
+The fix is the non-canonical route, merged as PR #268, which needed three ingredients the canonical
+route does not: the off-diagonal (T) `Doo`/`Dvv`, the same for the perturbed density, and the
+off-diagonal `d_x f` coupling inside the perturbed T3. PR #269 then replaced the `N^6`
+materialisation of the perturbed T3 with an `N^4` anchored scheme, with no change to any computed
+value.
+
+On this system, canonical to non-canonical:
+
+| | canonical | non-canonical |
+|---|---|---|
+| polarizability `alpha_yy` vs CFOUR | +4.5e-08 | **-5.0e-11** |
+| Hessian vs CFOUR | 4.7e-10 | **1.2e-10** |
+| LG-APT vs CFOUR | 4.4e-09 | **6.4e-11** |
+| polarizability asymmetry / unconverged solves | 4.4e-12 / 2 | 5.8e-16 / 0 |
+| Hessian asymmetry | 3.9e-11 | 3.3e-15 |
+| APT symmetry-forbidden elements | 1.2e-09 | 3.8e-16 |
+
+Two things from the resolution worth keeping. The canonical polarizability is **not reproducible**,
+giving +3.4e-08 and +4.5e-08 on identical inputs, a drift exceeding the entire non-canonical error;
+any canonical CCSD(T) second-derivative value carries that. And the `mu_y` diagnosis below is
+confirmed from an independent direction: the (T) `Doo`/`Dvv` contribution is strictly
+irrep-block-diagonal (cross-irrep elements below 1e-17 against same-irrep elements of 7e-5), so it
+is entirely A1 and no density term could ever have produced a B2 `mu_y`. The canonical
+`mu_y = 1.6e-13` is `1/gap` contamination, exactly as diagnosed below, and not a missing term.
+
+**The "key result" section below is stale**: its non-canonical row, and the statement that the
+non-canonical (T) route is not implemented, both predate PR #268 and were measured with the
+diagonal-only (T) density. They are kept because the conditioning contrast they show is what
+motivated the work.
 
 ## The symptom
 
